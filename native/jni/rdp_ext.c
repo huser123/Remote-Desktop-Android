@@ -7,6 +7,8 @@
 #include <freerdp/settings.h>
 #include <freerdp/gdi/gdi.h>
 
+#include "android_event.h"
+
 /* Egymás mellé tett, azonos méretű virtuális monitorok. A parancssor-értelmezés
  * után, a kapcsolódás előtt kell hívni. */
 JNIEXPORT jboolean JNICALL Java_hu_tavasztal_rdp_RdpExt_setMonitors(JNIEnv* env, jclass cls,
@@ -77,4 +79,29 @@ JNIEXPORT jint JNICALL Java_hu_tavasztal_rdp_RdpExt_lastError(JNIEnv* env, jclas
 	if (!inst || !inst->context)
 		return 0;
 	return (jint)freerdp_get_last_error(inst->context);
+}
+
+/* A FreeRDP saját hívása a JNI "módosított UTF-8" alakját küldené, ami az emodzsikat elrontja. */
+JNIEXPORT jboolean JNICALL Java_hu_tavasztal_rdp_RdpExt_sendClipboardUtf8(JNIEnv* env, jclass cls,
+                                                                          jlong instance,
+                                                                          jbyteArray utf8)
+{
+	freerdp* inst = (freerdp*)instance;
+	if (!inst || !inst->context || !utf8)
+		return JNI_FALSE;
+	const jsize n = (*env)->GetArrayLength(env, utf8);
+	jbyte* data = (*env)->GetByteArrayElements(env, utf8, NULL);
+	if (!data)
+		return JNI_FALSE;
+	ANDROID_EVENT* ev = (ANDROID_EVENT*)android_event_clipboard_new(
+	    data, (size_t)n, "text/plain;charset=utf-8", NULL, 0);
+	(*env)->ReleaseByteArrayElements(env, utf8, data, JNI_ABORT);
+	if (!ev)
+		return JNI_FALSE;
+	if (!android_push_event(inst, ev))
+	{
+		android_event_free(ev);
+		return JNI_FALSE;
+	}
+	return JNI_TRUE;
 }
