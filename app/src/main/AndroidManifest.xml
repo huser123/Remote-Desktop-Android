@@ -50,7 +50,8 @@
             android:name=".ui.SessionActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|density|uiMode"
             android:exported="false"
-            android:launchMode="singleTop"
+            android:launchMode="singleTask"
+            android:taskAffinity="${applicationId}.munkamenet"
             android:theme="@style/Theme.TavAsztal.Session"
             android:windowSoftInputMode="adjustResize" />
 

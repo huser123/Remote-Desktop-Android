@@ -5,6 +5,7 @@ import android.app.Application
 import android.content.Context
 import android.os.Bundle
 import android.os.SystemClock
+import android.system.Os
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -38,6 +39,7 @@ class App : Application(), SessionServices {
 
     override fun onCreate() {
         super.onCreate()
+        if (BuildConfig.DEBUG) File(filesDir, "wlog").takeIf { it.exists() }?.let { Os.setenv("WLOG_LEVEL", it.readText().trim(), true) }
         // A nyomtatási kimenet ideiglenes; az előző futásból maradt fájlok nem kellenek.
         File(cacheDir, "nyomtatas").deleteRecursively()
         File(cacheDir, "vagolap").deleteRecursively()

@@ -212,7 +212,7 @@ class RdpSession(profile: Profile, services: SessionServices) : RemoteSession(pr
     /** 0: elutasítva, 2: elfogadva erre a kapcsolatra. (Az állandó bizalmat a saját TrustStore tartja nyilván.) */
     override fun onCertificate(host: String?, port: Long, commonName: String?, subject: String?, issuer: String?, fingerprint: String?, flags: Long): Int {
         if (fingerprint.isNullOrEmpty()) return 0
-        val details = mutableListOf("Név: ${commonName.orEmpty()}")
+        val details = listOfNotNull(commonName?.ifBlank { null }?.let { "Név: $it" }).toMutableList()
         if (!issuer.isNullOrEmpty()) details += "Kiállító: ${if (issuer == subject) "önaláírt" else issuer}"
         val fp = if (flags and LibFreeRDP.CERT_FLAG_FP_IS_PEM != 0L) {
             val cert = runCatching {

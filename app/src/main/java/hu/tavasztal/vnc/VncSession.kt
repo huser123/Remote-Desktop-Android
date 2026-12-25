@@ -193,7 +193,7 @@ class VncSession(profile: Profile, services: SessionServices) : RemoteSession(pr
 
     override fun onCertificate(subject: ByteArray, from: Long, until: Long, sha256: ByteArray): Boolean = prompter.verify(
         "vnc", "tanúsítvány", profile.address, TrustStore.Entry(sha256.toFingerprint(), String(subject)),
-        listOf("Név: ${String(subject)}", Prompter.validity(from * 1000, until * 1000)),
+        listOfNotNull(String(subject).ifBlank { null }?.let { "Név: $it" }, Prompter.validity(from * 1000, until * 1000)),
     )
 
     override fun onCredentials(needUser: Boolean): Array<ByteArray>? {

@@ -74,6 +74,7 @@ class RemoteDesktopView(context: Context) : View(context), GestureSink {
     init {
         isFocusable = true
         isFocusableInTouchMode = true
+        defaultFocusHighlightEnabled = false // különben fehér fátyol kerülne a távoli képre
         setBackgroundColor(Color.BLACK)
         contentDescription = "Távoli asztal"
         importantForAutofill = IMPORTANT_FOR_AUTOFILL_NO
@@ -115,7 +116,7 @@ class RemoteDesktopView(context: Context) : View(context), GestureSink {
         canvas.save()
         canvas.translate(x, y)
         if (bmp != null) {
-            val s = viewport.scale.coerceAtLeast(density * 0.6f)
+            val s = viewport.scale.coerceAtLeast(density * 0.8f)
             canvas.scale(s, s)
             canvas.drawBitmap(bmp, -c.hotX.toFloat(), -c.hotY.toFloat(), paint.also { it.isFilterBitmap = true })
         } else if (c == null || touchMode == TouchMode.TRACKPAD) {
@@ -210,6 +211,11 @@ class RemoteDesktopView(context: Context) : View(context), GestureSink {
     fun showIme() {
         requestFocus()
         context.getSystemService(InputMethodManager::class.java).showSoftInput(this, 0)
+    }
+
+    fun hideIme() {
+        requestFocus()
+        context.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(windowToken, 0)
     }
 
     override fun onCheckIsTextEditor() = true

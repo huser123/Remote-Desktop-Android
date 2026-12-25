@@ -24,6 +24,7 @@
 #include <string.h>
 #include <sys/socket.h>
 
+#include <openssl/provider.h>
 #include <openssl/ssl.h>
 #include <rfb/rfbclient.h>
 
@@ -636,6 +637,11 @@ JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void* reserved)
 {
 	JNIEnv* env;
 	g_vm = vm;
+	/* A libvncclient a VNC-jelszó DES-éhez betölti, majd elengedi a szolgáltatókat. Az OpenSSL ezután már nem
+	 * tölti be magától az alapértelmezettet, így a folyamatban minden további TLS (az RDP-é is) meghiúsulna.
+	 * Az itt szerzett hivatkozás a folyamat végéig életben tartja őket. */
+	if (!OSSL_PROVIDER_load(NULL, "default") || !OSSL_PROVIDER_load(NULL, "legacy"))
+		__android_log_print(ANDROID_LOG_ERROR, "tavasztal-vnc", "Az OpenSSL-szolgáltatók nem tölthetők be");
 	if ((*vm)->GetEnv(vm, (void**)&env, JNI_VERSION_1_6) != JNI_OK)
 		return -1;
 	jclass k = (*env)->FindClass(env, "hu/tavasztal/vnc/VncCallbacks");

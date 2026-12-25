@@ -41,6 +41,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
@@ -49,6 +51,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import hu.tavasztal.App
 import hu.tavasztal.session.Login
@@ -89,13 +92,17 @@ fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit, note
     }
 }
 
+// Fekvő telefonon kevés a magasság: a rendszer keskeny alapszélessége helyett a rendelkezésre álló helyet használjuk.
+private val wide = Modifier.padding(horizontal = 24.dp)
+private val wideWindow = DialogProperties(usePlatformDefaultWidth = false)
+
 /** A munkamenetek és az SSH-kapcsolatok kérdései: belépés, ujjlenyomat, megerősítés. */
 @Composable
 fun PromptDialog(prompter: Prompter) {
     when (val p = prompter.current.collectAsStateWithLifecycle().value) {
         null -> Unit
         is Prompt.Confirm -> AlertDialog(
-            onDismissRequest = { p.answer.complete(false) },
+            onDismissRequest = { p.answer.complete(false) }, modifier = wide, properties = wideWindow,
             title = { Text(p.title) }, text = { Text(p.text) },
             confirmButton = { TextButton({ p.answer.complete(true) }) { Text(p.yes) } },
             dismissButton = { TextButton({ p.answer.complete(false) }) { Text("Mégse") } },
@@ -111,16 +118,20 @@ private fun CredentialsDialog(p: Prompt.Credentials) {
     var domain by remember(p) { mutableStateOf(p.domain.orEmpty()) }
     var pass by remember(p) { mutableStateOf("") }
     var keep by remember(p) { mutableStateOf(false) }
+    val first = remember(p) { FocusRequester() }
+    val askUser = p.needUser && p.user.isBlank()
+    LaunchedEffect(p) { first.requestFocus() }
     val ok = { if (!p.needUser || user.isNotBlank()) p.answer.complete(Login(user.trim(), pass, domain.trim(), keep)) }
     AlertDialog(
         onDismissRequest = {}, // egy véletlen koppintás ne szakítsa meg a belépést
+        modifier = wide, properties = wideWindow,
         title = { Text(p.title) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
                 if (p.retry) Text("A gép nem fogadta el a nevet vagy a jelszót. Próbáld újra.", color = MaterialTheme.colorScheme.error)
-                if (p.needUser) PlainField(user, { user = it }, "Felhasználónév")
+                if (p.needUser) PlainField(user, { user = it }, "Felhasználónév", if (askUser) Modifier.focusRequester(first) else Modifier)
                 if (p.domain != null) PlainField(domain, { domain = it }, "Tartomány (nem kötelező)")
-                PasswordField(pass, { pass = it }, "Jelszó", onDone = { ok() })
+                PasswordField(pass, { pass = it }, "Jelszó", if (askUser) Modifier else Modifier.focusRequester(first), onDone = { ok() })
                 SwitchRow("Jelszó mentése a telefonon", keep, { keep = it })
             }
         },
@@ -142,7 +153,7 @@ fun PlainField(value: String, onChange: (String) -> Unit, label: String, modifie
 private fun CertificateDialog(p: Prompt.Certificate) {
     val changed = p.previous != null
     AlertDialog(
-        onDismissRequest = {},
+        onDismissRequest = {}, modifier = wide, properties = wideWindow,
         title = { Text(if (changed) "Figyelem: megváltozott a ${p.what}" else "Ismeretlen ${p.what}") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp)) {

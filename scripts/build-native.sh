@@ -43,10 +43,11 @@ cm() { # név forrás cmake-opciók...
 }
 inst() { "$CMAKE_DIR/ninja" -C "$BLD/$1" -j"$JOBS" install; }
 
+# no-module: a "legacy" szolgáltató (a VNC-jelszóhoz kellő DES) a libcryptóba épül, nem külön betöltendő fájl
 b_openssl() {
   mkdir -p "$BLD/openssl"; cd "$BLD/openssl"
   export ANDROID_NDK_ROOT="$NDK"
-  PATH="$TC/bin:$PATH" perl "$SRC/openssl/Configure" $OSSL shared no-tests no-apps no-docs no-engine \
+  PATH="$TC/bin:$PATH" perl "$SRC/openssl/Configure" $OSSL shared no-module no-tests no-apps no-docs no-engine \
     -U__ANDROID_API__ -D__ANDROID_API__=$API -Wl,-z,max-page-size=16384 \
     --prefix="$OUT" --libdir=lib --openssldir=/system/etc/security
   PATH="$TC/bin:$PATH" make -j"$JOBS" SHLIB_EXT=.so build_libs

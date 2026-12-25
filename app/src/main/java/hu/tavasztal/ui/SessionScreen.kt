@@ -69,7 +69,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -103,12 +102,11 @@ fun SessionScreen(s: RemoteSession, view: RemoteDesktopView, activity: Activity)
     var leaving by remember { mutableStateOf(false) }
     var showInfo by remember { mutableStateOf(false) }
     var touchMode by remember(s) { mutableStateOf(s.profile.touchMode) }
-    val ime = LocalSoftwareKeyboardController.current
     val imeOpen = WindowInsets.isImeVisible
     val connected = state == SessionState.Connected
     val displaySize = { DisplaySize.of(s.profile.display, size.width, size.height) }
 
-    fun keyboard(show: Boolean) { if (show) { view.showIme(); keys = true } else { ime?.hide(); keys = false } }
+    fun keyboard(show: Boolean) { if (show) { view.showIme(); keys = true } else { view.hideIme(); keys = false } }
     view.onKeyboardSwipe = { keyboard(it) }
 
     LaunchedEffect(s, size) {
@@ -123,6 +121,8 @@ fun SessionScreen(s: RemoteSession, view: RemoteDesktopView, activity: Activity)
             if (s.active) s.resize(displaySize())
         }
     }
+    // A jelszókérdésnél megnyílt billentyűzet ne takarja a megérkezett asztalt.
+    LaunchedEffect(connected) { if (connected && !keys) { delay(250); view.hideIme() } }
     BackHandler { if (bar) bar = false else leaving = true }
 
     Box(Modifier.fillMaxSize().background(Color.Black).windowInsetsPadding(WindowInsets.displayCutout).onSizeChanged { size = it }) {
@@ -217,7 +217,7 @@ private fun BoxScope.Toolbar(
     val back = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f)
     Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().onSizeChanged { limit = it.width / 2 - 80 }, horizontalAlignment = Alignment.CenterHorizontally) {
         AnimatedVisibility(open) {
-            Surface(color = back, shape = RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp)) {
+            Surface(color = back, contentColor = MaterialTheme.colorScheme.onSurface, shape = RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp)) {
                 Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Tool(Icons.Default.Keyboard, "Billentyűzet", onKeyboard)
                     Tool(Icons.Default.KeyboardCommandKey, "Speciális billentyűk", onKeys)
@@ -247,7 +247,7 @@ private fun BoxScope.Toolbar(
                 .semantics { contentDescription = if (open) "Eszköztár becsukása" else "Eszköztár megnyitása" },
             Alignment.TopCenter,
         ) {
-            Surface(color = back.copy(alpha = if (open) 0.94f else 0.6f), shape = RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp)) {
+            Surface(color = back.copy(alpha = if (open) 0.94f else 0.6f), contentColor = MaterialTheme.colorScheme.onSurface, shape = RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp)) {
                 Icon(if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null, Modifier.size(56.dp, 20.dp))
             }
         }
