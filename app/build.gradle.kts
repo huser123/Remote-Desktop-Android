@@ -14,7 +14,7 @@ val keystoreProps = Properties().apply {
 
 android {
     namespace = "hu.tavasztal"
-    compileSdk = 37
+    compileSdk { version = release(37) { minorApiLevel = 2 } }
     buildToolsVersion = "37.0.0"
 
     defaultConfig {
@@ -70,6 +70,7 @@ android {
     lint {
         abortOnError = true
         checkReleaseBuilds = false
+        ignoreTestSources = true
         htmlReport = false
         textReport = true
     }

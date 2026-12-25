@@ -39,9 +39,7 @@ class SessionService : Service() {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "Aktív kapcsolatok", NotificationManager.IMPORTANCE_LOW))
         show(emptyList())
-        @Suppress("DEPRECATION")
-        val mode = if (Build.VERSION.SDK_INT >= 29) WifiManager.WIFI_MODE_FULL_LOW_LATENCY else WifiManager.WIFI_MODE_FULL_HIGH_PERF
-        wifi = applicationContext.getSystemService(WifiManager::class.java).createWifiLock(mode, "tavasztal").apply { setReferenceCounted(false); acquire() }
+        wifi = applicationContext.getSystemService(WifiManager::class.java).createWifiLock(WifiManager.WIFI_MODE_FULL_LOW_LATENCY, "tavasztal").apply { setReferenceCounted(false); acquire() }
         val manager = App.of(this).sessions
         scope.launch {
             val live = manager.sessions.flatMapLatest { map ->

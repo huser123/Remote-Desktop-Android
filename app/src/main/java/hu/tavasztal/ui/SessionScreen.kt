@@ -284,7 +284,8 @@ private fun SessionMenu(close: () -> Unit, s: RemoteSession, view: RemoteDesktop
         activity.requestedOrientation = if (landscape) ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
     })
     DropdownMenuItem({ Text("Megosztott mappa") }, { close(); activity.startActivity(MainActivity.sharedFolder(activity).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) })
-    app.profiles.profiles.value.firstOrNull { it.protocol == Protocol.SSH && (it.id == s.profile.sshTunnelId || it.host.equals(s.profile.host, true)) }?.let { ssh ->
+    val profiles by app.profiles.profiles.collectAsStateWithLifecycle()
+    profiles.firstOrNull { it.protocol == Protocol.SSH && (it.id == s.profile.sshTunnelId || it.host.equals(s.profile.host, true)) }?.let { ssh ->
         DropdownMenuItem({ Text("SFTP-fájlkezelő: ${ssh.title}") }, { close(); activity.startActivity(MainActivity.sftp(activity, ssh.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) })
     }
     DropdownMenuItem({ Text("Kapcsolat adatai") }, { close(); onInfo() })

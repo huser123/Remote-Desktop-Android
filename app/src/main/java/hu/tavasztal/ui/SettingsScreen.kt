@@ -130,7 +130,7 @@ private val libraries = listOf(
     Triple("LibVNCClient (LibVNCServer)", "GPL-2.0 vagy újabb", "github.com/LibVNC/libvncserver"),
     Triple("OpenSSL 3.5.10", "Apache-2.0", "openssl.org"),
     Triple("FFmpeg n8.1 (csak dekóderek)", "LGPL-2.1 vagy újabb", "ffmpeg.org"),
-    Triple("JSch (mwiede) 2.28.9", "BSD-3-Clause, ISC", "github.com/mwiede/jsch"),
+    Triple("JSch (mwiede) 2.28.10", "BSD-3-Clause, ISC", "github.com/mwiede/jsch"),
     Triple("Bouncy Castle 1.87", "MIT jellegű", "bouncycastle.org"),
     Triple("libjpeg-turbo 3.1.4.1", "IJG, BSD-3-Clause, zlib", "libjpeg-turbo.org"),
     Triple("libpng 1.6.58", "libpng-2.0", "libpng.org"),

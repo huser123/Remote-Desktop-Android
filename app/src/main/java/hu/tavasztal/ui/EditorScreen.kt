@@ -61,6 +61,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import hu.tavasztal.App
 import hu.tavasztal.data.DriveMode
 import hu.tavasztal.data.Profile
@@ -81,6 +83,7 @@ private val profileSaver = Saver<Profile, String>({ ProfileStore.encode(listOf(i
 fun EditorScreen(id: String?, nav: Nav, snack: SnackbarHostState, say: (String) -> Unit) {
     val ctx = LocalContext.current
     val app = App.of(ctx)
+    val profiles by app.profiles.profiles.collectAsStateWithLifecycle()
     val newId = rememberSaveable { UUID.randomUUID().toString() }
     val original = remember(id) { app.profiles[id] ?: Profile(id = newId) }
     var p by rememberSaveable(id, stateSaver = profileSaver) { mutableStateOf(original) }
@@ -204,7 +207,7 @@ fun EditorScreen(id: String?, nav: Nav, snack: SnackbarHostState, say: (String) 
                         Choice("Meghajtó a távoli gépen", DriveMode.entries, p.rdp.drive, { it.label }) {
                             p = p.copy(rdp = p.rdp.copy(drive = it))
                             if (it == DriveMode.ALL_STORAGE && Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager())
-                                runCatching { ctx.startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${ctx.packageName}"))) }.onFailure { say("Add meg a „Minden fájl kezelése” engedélyt a rendszerbeállításokban.") }
+                                runCatching { ctx.startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, "package:${ctx.packageName}".toUri())) }.onFailure { say("Add meg a „Minden fájl kezelése” engedélyt a rendszerbeállításokban.") }
                         }
                         SwitchRow("Nyomtató átadása", p.rdp.printer, { p = p.copy(rdp = p.rdp.copy(printer = it)) }, "A nyomat PDF-ként érkezik, és a telefon nyomtatóján vagy fájlba menthető")
                     }
@@ -227,7 +230,7 @@ fun EditorScreen(id: String?, nav: Nav, snack: SnackbarHostState, say: (String) 
                         }
                     }
                 }
-                val tunnels = app.profiles.profiles.value.filter { it.protocol == Protocol.SSH && it.id != p.id }
+                val tunnels = profiles.filter { it.protocol == Protocol.SSH && it.id != p.id }
                 Section("SSH-alagút") {
                     Choice("Kapcsolódás ezen át", listOf<Profile?>(null) + tunnels, tunnels.firstOrNull { it.id == p.sshTunnelId }, { it?.title ?: "Közvetlenül" }) { p = p.copy(sshTunnelId = it?.id) }
                     Text(if (tunnels.isEmpty()) "Előbb vegyél fel egy SSH-kapcsolatot; utána itt választható." else "A gépnevet és a portot az SSH-kiszolgáló felől nézve add meg.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

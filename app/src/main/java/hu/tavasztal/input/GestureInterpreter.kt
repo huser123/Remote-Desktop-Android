@@ -133,7 +133,7 @@ class GestureInterpreter(
         val p = pointers.remove(id) ?: return
         val quick = time - downAt < TAP_MAX
         when (state) {
-            S.PENDING -> { cancelLongPress(); if (time - downAt < LONG_PRESS) tap(p.x, p.y, time); state = S.IDLE }
+            S.PENDING -> { cancelLongPress(); if (time - downAt < LONG_PRESS) tap(p.x, p.y, time) else releaseTap(); state = S.IDLE }
             S.HELD -> { click(MouseButton.RIGHT); state = S.IDLE }
             S.DRAGGING -> { finishDrag(); state = S.IDLE }
             S.MULTI -> {
@@ -147,7 +147,7 @@ class GestureInterpreter(
     }
 
     fun cancel() {
-        cancelLongPress(); releaseTap(); finishDrag()
+        cancelLongPress(); finishDrag(); releaseTap()
         pointers.clear(); state = S.IDLE
     }
 

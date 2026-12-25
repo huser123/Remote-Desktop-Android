@@ -1,6 +1,7 @@
 package hu.tavasztal.ui
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
@@ -127,6 +128,7 @@ class SessionActivity : ComponentActivity() {
     }
 
     /** A hardveres billentyűzet mindig a távoli gépé, akkor is, ha épp az eszköztáron van a fókusz. */
+    @SuppressLint("RestrictedApi") // az ősosztály megjegyzése belső hívásra szól, a felüldefiniálás nyilvános API
     override fun dispatchKeyEvent(event: KeyEvent): Boolean =
         (session?.state?.value == SessionState.Connected && desktop.handleKey(event)) || super.dispatchKeyEvent(event)
 
