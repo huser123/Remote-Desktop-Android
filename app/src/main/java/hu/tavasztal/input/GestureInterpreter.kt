@@ -38,6 +38,7 @@ class GestureInterpreter(
     private val timer: GestureTimer,
     density: Float,
     var mode: TouchMode = TouchMode.TRACKPAD,
+    private val longPressMs: Long = LONG_PRESS,
 ) {
     private val slop = 9f * density
     private val pinchSlop = 22f * density
@@ -66,7 +67,7 @@ class GestureInterpreter(
                 downAt = time; lastX = x; lastY = y
                 secondTap = false
                 tapRelease?.let { timer.cancel(it); tapRelease = null; secondTap = tapHeld }
-                longPress = timer.schedule(LONG_PRESS) { onLongPress() }
+                longPress = timer.schedule(longPressMs) { onLongPress() }
             }
             2 -> if (state == S.PENDING || state == S.MOVING) {
                 cancelLongPress(); releaseTap()
@@ -133,7 +134,7 @@ class GestureInterpreter(
         val p = pointers.remove(id) ?: return
         val quick = time - downAt < TAP_MAX
         when (state) {
-            S.PENDING -> { cancelLongPress(); if (time - downAt < LONG_PRESS) tap(p.x, p.y, time) else releaseTap(); state = S.IDLE }
+            S.PENDING -> { cancelLongPress(); if (time - downAt < longPressMs) tap(p.x, p.y, time) else releaseTap(); state = S.IDLE }
             S.HELD -> { click(MouseButton.RIGHT); state = S.IDLE }
             S.DRAGGING -> { finishDrag(); state = S.IDLE }
             S.MULTI -> {

@@ -74,7 +74,7 @@ class SftpModel(app: Application) : AndroidViewModel(app) {
     private fun need() = client?.takeIf { it.connected } ?: throw IOException("Megszakadt a kapcsolat.")
 
     private suspend fun show(c: SftpClient, to: String) {
-        val l = c.list(to).sortedWith(compareBy({ !it.isDir }, { it.name.lowercase() }))
+        val l = c.list(to).sortedWith(compareBy({ !it.isDir }, { it.name.startsWith(".") }, { it.name.lowercase() }))
         withContext(Dispatchers.Main) { path = to; files = l }
     }
 

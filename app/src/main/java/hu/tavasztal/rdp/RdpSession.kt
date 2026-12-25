@@ -53,6 +53,9 @@ class RdpSession(profile: Profile, services: SessionServices) : RemoteSession(pr
         if (active) return
         this.size = size
         stopping = false
+        wasConnected = false
+        declined = null
+        reconnects = 0
         prompter.reopen()
         stateFlow.value = SessionState.Connecting("Kapcsolódás: ${profile.address}")
         control.execute {
@@ -166,7 +169,9 @@ class RdpSession(profile: Profile, services: SessionServices) : RemoteSession(pr
             val text = live("") { LibFreeRDP.lastError(it) }
             release()
             when {
-                stopping || RdpErrors.isCancelled(code) -> finish(null)
+                stopping -> finish(null)
+                declined != null -> finish(declined?.ifEmpty { null })
+                RdpErrors.isCancelled(code) -> finish(null)
                 RdpErrors.isBadLogin(code) && !wasConnected -> try {
                     stateFlow.value = SessionState.Connecting("Kapcsolódás: ${profile.address}")
                     launch(retry = true)
@@ -177,6 +182,7 @@ class RdpSession(profile: Profile, services: SessionServices) : RemoteSession(pr
     }
 
     private var reconnects = 0
+    @Volatile private var declined: String? = null
     override fun onReconnecting() { stateFlow.value = SessionState.Reconnecting(++reconnects) }
 
     override fun onDesktopSize(width: Int, height: Int) {
@@ -200,7 +206,7 @@ class RdpSession(profile: Profile, services: SessionServices) : RemoteSession(pr
 
     override fun onAuthenticate(gateway: Boolean, user: StringBuilder, domain: StringBuilder, password: StringBuilder): Boolean {
         val title = if (gateway) "Belépés az átjáróra: ${profile.rdp.gatewayHost}" else "Belépés: ${profile.title}"
-        val a = prompter.credentials(title, true, user.toString(), domain.toString()) ?: return false
+        val a = prompter.credentials(title, true, user.toString(), domain.toString()) ?: run { decline(""); return false }
         if (a.remember) services.secrets.put(profile.id, if (gateway) Kind.GATEWAY_PASSWORD else Kind.PASSWORD, a.password)
         val (u, d) = RdpArgs.splitUser(a.user, a.domain)
         user.setLength(0); user.append(u)
@@ -224,7 +230,14 @@ class RdpSession(profile: Profile, services: SessionServices) : RemoteSession(pr
         val gateway = profile.rdp.gatewayHost.isNotBlank() && host == profile.rdp.gatewayHost.trim()
         val address = if (gateway) "$host:$port" else profile.address
         val ok = prompter.verify("rdp", if (gateway) "átjáró-tanúsítvány" else "tanúsítvány", address, TrustStore.Entry(fp, subject.orEmpty()), details)
+        if (!ok) decline("A tanúsítványt nem fogadtad el, a kapcsolat megszakítva.")
         return if (ok) 2 else 0
+    }
+
+    /** A felhasználó nemet mondott: a FreeRDP automatikus újracsatlakozása se próbálkozzon tovább. Üres szöveg: csendes bontás. */
+    private fun decline(message: String) {
+        declined = message
+        live(false) { LibFreeRDP.disconnect(it) }
     }
 
     override fun onClipboardText(text: String?) { if (profile.clipboard && !text.isNullOrEmpty()) eventFlow.tryEmit(SessionEvent.ClipboardText(text)) }

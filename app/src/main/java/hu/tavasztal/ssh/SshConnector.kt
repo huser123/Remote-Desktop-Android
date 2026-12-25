@@ -32,6 +32,7 @@ class SshConnector(private val trust: TrustStore, private val secrets: SecretRea
             val l = prompter.credentials("Belépés: ${p.title}", user.isBlank(), user) ?: throw Cancelled()
             password = l.password; if (user.isBlank()) user = l.user; remember = l.remember
         }
+        var keyLocked = false
         while (true) {
             val jsch = JSch()
             jsch.hostKeyRepository = TofuRepository(trust, prompter, p.address)
@@ -42,6 +43,7 @@ class SshConnector(private val trust: TrustStore, private val secrets: SecretRea
                 } catch (e: JSchException) {
                     throw IOException("A privát kulcs nem olvasható be: ${e.message}")
                 }
+                keyLocked = jsch.identityRepository.identities.any { it.isEncrypted }
             }
             val s = jsch.getSession(user, p.host, p.port)
             s.setConfig("StrictHostKeyChecking", "yes")
@@ -61,7 +63,12 @@ class SshConnector(private val trust: TrustStore, private val secrets: SecretRea
                 when {
                     m.contains("Auth fail") || m.contains("Auth cancel") || m.contains("Too many authentication") -> {
                         // Elutasított kulcs után is felajánljuk a jelszavas belépést.
-                        val l = prompter.credentials("Belépés: ${p.title}", needUser = true, user = user, retry = true) ?: throw Cancelled()
+                        val problem = when {
+                            key == null || password != null -> null
+                            keyLocked -> "A kulcs jelmondata hiányzik vagy hibás. A kapcsolat szerkesztésénél megadhatod, vagy lépj be jelszóval."
+                            else -> "A gép nem fogadta el a kulcsot. Beléphetsz jelszóval."
+                        }
+                        val l = prompter.credentials("Belépés: ${p.title}", needUser = true, user = user, retry = true, problem = problem) ?: throw Cancelled()
                         user = l.user; password = l.password; remember = l.remember
                     }
                     m.contains("HostKey") || m.contains("host key", ignoreCase = true) -> throw IOException("Az SSH-gépkulcsot nem fogadtad el, a kapcsolat megszakítva.")

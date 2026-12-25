@@ -39,6 +39,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -54,7 +55,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -202,11 +207,21 @@ fun SftpScreen(id: String, incoming: List<Uri>, onIncomingDone: () -> Unit, nav:
 
 @Composable
 fun NameDialog(title: String, initial: String, onClose: () -> Unit, onOk: (String) -> Unit) {
-    var name by remember { mutableStateOf(initial) }
+    // A név törzse kijelölve, a kiterjesztés nem: így átnevezéskor egyből lehet gépelni.
+    var field by remember { mutableStateOf(TextFieldValue(initial, TextRange(0, initial.lastIndexOf('.').takeIf { it > 0 } ?: initial.length))) }
+    val name = field.text
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
     val ok = name.isNotBlank() && '/' !in name && name != "." && name != ".."
     AlertDialog(
         onDismissRequest = onClose, title = { Text(title) },
-        text = { PlainField(name, { name = it }, "Név", error = if (name.isNotEmpty() && !ok) "A név nem tartalmazhat perjelet." else null) },
+        text = {
+            val bad = name.isNotEmpty() && !ok
+            OutlinedTextField(
+                field, { field = it }, Modifier.fillMaxWidth().focusRequester(focus), label = { Text("Név") }, singleLine = true, isError = bad,
+                supportingText = if (bad) ({ Text("Ez a név nem használható; perjelet nem tartalmazhat.") }) else null,
+            )
+        },
         confirmButton = { TextButton({ onClose(); onOk(name.trim()) }, enabled = ok) { Text("Rendben") } },
         dismissButton = { TextButton(onClose) { Text("Mégse") } },
     )

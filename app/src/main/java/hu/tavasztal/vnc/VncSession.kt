@@ -66,7 +66,7 @@ class VncSession(profile: Profile, services: SessionServices) : RemoteSession(pr
             if (stopping) break
             if (r == Outcome.Retry) continue
             // Csak a már felépült, hálózati okból megszakadt kapcsolatot építjük újra.
-            if (!everConnected || !profile.autoReconnect || attempt >= MAX_ATTEMPTS || r is Outcome.Failed && r.text == null) break
+            if (!everConnected || !profile.autoReconnect || attempt >= MAX_ATTEMPTS || r is Outcome.Failed) break
             attempt++
             stateFlow.value = SessionState.Reconnecting(attempt)
             val until = System.currentTimeMillis() + minOf(1000L shl (attempt - 1).coerceAtMost(4), 15000L)

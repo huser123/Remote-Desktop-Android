@@ -122,7 +122,15 @@ fun SessionScreen(s: RemoteSession, view: RemoteDesktopView, activity: Activity)
         }
     }
     // A jelszókérdésnél megnyílt billentyűzet ne takarja a megérkezett asztalt.
-    LaunchedEffect(connected) { if (connected && !keys) { delay(250); view.hideIme() } }
+    // Az elrejtést a rendszer csak akkor hajtja végre, amikor a párbeszédablak után már ez az ablak kapta meg a fókuszt.
+    LaunchedEffect(connected) {
+        if (!connected) return@LaunchedEffect
+        repeat(12) {
+            delay(200)
+            if (keys) return@LaunchedEffect
+            if (view.hasWindowFocus()) { view.hideIme(); if (it > 2 && !view.imeVisible) return@LaunchedEffect }
+        }
+    }
     BackHandler { if (bar) bar = false else leaving = true }
 
     Box(Modifier.fillMaxSize().background(Color.Black).windowInsetsPadding(WindowInsets.displayCutout).onSizeChanged { size = it }) {
@@ -192,7 +200,7 @@ fun SessionScreen(s: RemoteSession, view: RemoteDesktopView, activity: Activity)
 
 @Composable
 private fun Status(title: String, text: String, busy: Boolean, buttons: @Composable () -> Unit) {
-    Box(Modifier.fillMaxSize().background(Color(0xB30A1015)), Alignment.Center) {
+    Box(Modifier.fillMaxSize().background(Color(0xB30A1015)).imePadding(), Alignment.Center) {
         Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.padding(24.dp).widthIn(max = 480.dp)) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(24.dp), Arrangement.spacedBy(14.dp), Alignment.CenterHorizontally) {
                 Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)

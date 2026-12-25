@@ -29,6 +29,8 @@ sealed interface Prompt {
         val user: String,
         val domain: String?,
         val retry: Boolean,
+        /** Az előző próba hibája, ha nem egyszerűen rossz név vagy jelszó volt. */
+        val problem: String?,
         val answer: CompletableFuture<Login?>,
     ) : Prompt
 
@@ -64,8 +66,8 @@ class Prompter(private val trust: TrustStore) {
         pending?.complete(null)
     }
 
-    fun credentials(title: String, needUser: Boolean, user: String, domain: String? = null, retry: Boolean = false): Login? =
-        ask { Prompt.Credentials(title, needUser, user, domain, retry, it) }
+    fun credentials(title: String, needUser: Boolean, user: String, domain: String? = null, retry: Boolean = false, problem: String? = null): Login? =
+        ask { Prompt.Credentials(title, needUser, user, domain, retry, problem, it) }
 
     fun confirm(title: String, text: String, yes: String): Boolean = ask { Prompt.Confirm(title, text, yes, it) } ?: false
 

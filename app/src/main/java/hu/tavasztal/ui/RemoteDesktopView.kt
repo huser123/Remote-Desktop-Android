@@ -16,10 +16,13 @@ import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.ViewCompat
 import hu.tavasztal.data.TouchMode
 import hu.tavasztal.input.GestureInterpreter
 import hu.tavasztal.input.GestureSink
@@ -50,7 +53,7 @@ class RemoteDesktopView(context: Context) : View(context), GestureSink {
     private val gestures = GestureInterpreter(this, object : GestureTimer {
         override fun schedule(delayMs: Long, action: () -> Unit): Any = Runnable(action).also { handler0.postDelayed(it, delayMs) }
         override fun cancel(token: Any) = handler0.removeCallbacks(token as Runnable)
-    }, density)
+    }, density, longPressMs = ViewConfiguration.getLongPressTimeout().toLong())
 
     private var curX = 0f // a mutató helye távoli képpontban
     private var curY = 0f
@@ -212,6 +215,8 @@ class RemoteDesktopView(context: Context) : View(context), GestureSink {
         requestFocus()
         context.getSystemService(InputMethodManager::class.java).showSoftInput(this, 0)
     }
+
+    val imeVisible: Boolean get() = ViewCompat.getRootWindowInsets(this)?.isVisible(WindowInsetsCompat.Type.ime()) == true
 
     fun hideIme() {
         requestFocus()

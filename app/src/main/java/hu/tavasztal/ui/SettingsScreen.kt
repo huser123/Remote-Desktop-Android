@@ -1,15 +1,19 @@
 package hu.tavasztal.ui
 
 import android.app.Activity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -35,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import hu.tavasztal.App
@@ -125,29 +130,49 @@ private fun Head(text: String) {
     Text(text, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
 }
 
+private class Library(val name: String, val license: String, val url: String, /** Fájlnév az assets/licencek mappában. */ val text: String)
+
 private val libraries = listOf(
-    Triple("FreeRDP / WinPR 3.35.0", "Apache-2.0; a Java-híd (LibFreeRDP) MPL-2.0", "github.com/FreeRDP/FreeRDP"),
-    Triple("LibVNCClient (LibVNCServer)", "GPL-2.0 vagy újabb", "github.com/LibVNC/libvncserver"),
-    Triple("OpenSSL 3.5.10", "Apache-2.0", "openssl.org"),
-    Triple("FFmpeg n8.1 (csak dekóderek)", "LGPL-2.1 vagy újabb", "ffmpeg.org"),
-    Triple("JSch (mwiede) 2.28.10", "BSD-3-Clause, ISC", "github.com/mwiede/jsch"),
-    Triple("Bouncy Castle 1.87", "MIT jellegű", "bouncycastle.org"),
-    Triple("libjpeg-turbo 3.1.4.1", "IJG, BSD-3-Clause, zlib", "libjpeg-turbo.org"),
-    Triple("libpng 1.6.58", "libpng-2.0", "libpng.org"),
-    Triple("Opus 1.5.2", "BSD-3-Clause", "opus-codec.org"),
-    Triple("cJSON 1.7.19", "MIT", "github.com/DaveGamble/cJSON"),
-    Triple("uriparser 1.0.2", "BSD-3-Clause", "uriparser.github.io"),
-    Triple("AndroidX, Jetpack Compose, Kotlin", "Apache-2.0", "developer.android.com"),
+    Library("TávAsztal ${BuildConfig.VERSION_NAME}", "GPL-3.0 vagy újabb", "ez az alkalmazás", "GPL-3.0.txt"),
+    Library("FreeRDP / WinPR 3.35.0", "Apache-2.0", "github.com/FreeRDP/FreeRDP", "Apache-2.0.txt"),
+    Library("LibFreeRDP Java-híd (FreeRDP)", "MPL-2.0", "github.com/FreeRDP/FreeRDP", "MPL-2.0.txt"),
+    Library("LibVNCClient (LibVNCServer)", "GPL-2.0 vagy újabb", "github.com/LibVNC/libvncserver", "libvncclient.txt"),
+    Library("OpenSSL 3.5.10", "Apache-2.0", "openssl.org", "Apache-2.0.txt"),
+    Library("FFmpeg n8.1 (csak dekóderek)", "LGPL-2.1 vagy újabb", "ffmpeg.org", "LGPL-2.1.txt"),
+    Library("JSch (mwiede) 2.28.10", "BSD-3-Clause, ISC", "github.com/mwiede/jsch", "jsch.txt"),
+    Library("Bouncy Castle 1.87", "MIT jellegű", "bouncycastle.org", "bouncycastle.txt"),
+    Library("libjpeg-turbo 3.1.4.1", "IJG, BSD-3-Clause, zlib", "libjpeg-turbo.org", "libjpeg-turbo.txt"),
+    Library("libpng 1.6.58", "libpng-2.0", "libpng.org", "libpng.txt"),
+    Library("Opus 1.5.2", "BSD-3-Clause", "opus-codec.org", "opus.txt"),
+    Library("cJSON 1.7.19", "MIT", "github.com/DaveGamble/cJSON", "cjson.txt"),
+    Library("uriparser 1.0.2", "BSD-3-Clause", "uriparser.github.io", "uriparser.txt"),
+    Library("AndroidX, Jetpack Compose, Kotlin", "Apache-2.0", "developer.android.com", "Apache-2.0.txt"),
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LicensesScreen(nav: Nav) = Scaffold(
-    topBar = { TopAppBar({ Text("Programkönyvtárak") }, navigationIcon = { IconButton({ nav.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Vissza") } }) },
-) { pad ->
-    Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(16.dp), Arrangement.spacedBy(14.dp)) {
-        libraries.forEach { (name, license, url) ->
-            Column { Text(name, style = MaterialTheme.typography.titleSmall); Text("$license\n$url", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+fun LicensesScreen(nav: Nav) {
+    val ctx = LocalContext.current
+    var open by remember { mutableStateOf<Library?>(null) }
+    val leave = { if (open != null) open = null else nav.back() }
+    BackHandler(open != null) { open = null }
+    Scaffold(
+        topBar = { TopAppBar({ Text(open?.name ?: "Programkönyvtárak") }, navigationIcon = { IconButton(leave) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Vissza") } }) },
+    ) { pad ->
+        val shown = open
+        if (shown == null) LazyColumn(Modifier.fillMaxSize().padding(pad)) {
+            items(libraries) { l ->
+                Column(Modifier.fillMaxWidth().clickable { open = l }.padding(16.dp, 10.dp)) {
+                    Text(l.name, style = MaterialTheme.typography.titleSmall)
+                    Text("${l.license}\n${l.url}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        } else {
+            // Bekezdésenként, mert a teljes GPL egyetlen szövegdobozként akadozva görögne.
+            val parts = remember(shown) { ctx.assets.open("licencek/${shown.text}").bufferedReader().use { it.readText() }.split(Regex("\n\\s*\n")) }
+            LazyColumn(Modifier.fillMaxSize().padding(pad).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(parts) { Text(it.trimEnd(), style = MaterialTheme.typography.bodySmall) }
+            }
         }
     }
 }

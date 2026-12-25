@@ -128,7 +128,7 @@ private fun CredentialsDialog(p: Prompt.Credentials) {
         title = { Text(p.title) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
-                if (p.retry) Text("A gép nem fogadta el a nevet vagy a jelszót. Próbáld újra.", color = MaterialTheme.colorScheme.error)
+                if (p.retry) Text(p.problem ?: "A gép nem fogadta el a nevet vagy a jelszót. Próbáld újra.", color = MaterialTheme.colorScheme.error)
                 if (p.needUser) PlainField(user, { user = it }, "Felhasználónév", if (askUser) Modifier.focusRequester(first) else Modifier)
                 if (p.domain != null) PlainField(domain, { domain = it }, "Tartomány (nem kötelező)")
                 PasswordField(pass, { pass = it }, "Jelszó", if (askUser) Modifier else Modifier.focusRequester(first), onDone = { ok() })

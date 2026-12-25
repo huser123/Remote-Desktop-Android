@@ -58,7 +58,8 @@ class SessionActivity : ComponentActivity() {
         }
         getSystemService(ClipboardManager::class.java).addPrimaryClipChangedListener(clipListener)
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) askNotification.launch(Manifest.permission.POST_NOTIFICATIONS)
-        attach(intent)
+        // Ha a rendszer háttérben leállította az appot, az utoljára nyitott kapcsolat jön vissza, nem az elsőként indított.
+        attach(savedInstanceState?.getString(EXTRA_ID)?.let { intent(this, it) } ?: intent)
         setContent { AppTheme(darkMode = true) { LockGate { session?.let { SessionScreen(it, desktop, this) } } } }
     }
 
@@ -66,6 +67,11 @@ class SessionActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         attach(intent)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        session?.let { outState.putString(EXTRA_ID, it.profile.id) }
     }
 
     private fun attach(intent: Intent) {
