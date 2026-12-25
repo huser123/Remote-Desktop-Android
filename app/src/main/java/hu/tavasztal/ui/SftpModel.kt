@@ -2,12 +2,14 @@ package hu.tavasztal.ui
 
 import android.app.Application
 import android.net.Uri
+import androidx.annotation.PluralsRes
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import hu.tavasztal.App
+import hu.tavasztal.R
 import hu.tavasztal.files.SaveTarget
 import hu.tavasztal.files.SharedFolder
 import hu.tavasztal.files.walk
@@ -15,12 +17,14 @@ import hu.tavasztal.session.Prompter
 import hu.tavasztal.ssh.RemoteFile
 import hu.tavasztal.ssh.SftpClient
 import hu.tavasztal.ssh.SshConnector
+import hu.tavasztal.tr
+import hu.tavasztal.trn
+import java.io.IOException
+import java.io.InputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.IOException
-import java.io.InputStream
 
 /** Mit küldünk fel: név, méret (-1: ismeretlen) és a tartalom megnyitása. */
 class UploadItem(val name: String, val size: Long, val open: () -> InputStream)
@@ -69,9 +73,9 @@ class SftpModel(app: Application) : AndroidViewModel(app) {
     fun refresh() = go(path)
     fun mkdir(name: String) = run { need().let { it.mkdir(SftpClient.join(path, name)); show(it, path) } }
     fun rename(f: RemoteFile, name: String) = run { need().let { it.rename(f.path, SftpClient.join(path, name)); show(it, path) } }
-    fun delete(f: RemoteFile, say: (String) -> Unit) = run { need().let { try { it.delete(f); say("Törölve: ${f.name}") } finally { show(it, path) } } }
+    fun delete(f: RemoteFile, say: (String) -> Unit) = run { need().let { try { it.delete(f); say(tr(R.string.deleted_name, f.name)) } finally { show(it, path) } } }
 
-    private fun need() = client?.takeIf { it.connected } ?: throw IOException("Megszakadt a kapcsolat.")
+    private fun need() = client?.takeIf { it.connected } ?: throw IOException(tr(R.string.connection_lost))
 
     private suspend fun show(c: SftpClient, to: String) {
         val l = c.list(to).sortedWith(compareBy({ !it.isDir }, { it.name.startsWith(".") }, { it.name.lowercase() }))
@@ -87,7 +91,7 @@ class SftpModel(app: Application) : AndroidViewModel(app) {
             } catch (_: SshConnector.Cancelled) {
                 cancelled = true
             } catch (e: Exception) {
-                error = e.message ?: "Ismeretlen hiba"
+                error = e.message ?: tr(R.string.unknown_error)
             } finally { busy = false }
         }
     }
@@ -105,7 +109,7 @@ class SftpModel(app: Application) : AndroidViewModel(app) {
         if (answer != null) send(items, answer, say)
     }
 
-    private fun send(items: List<UploadItem>, mode: OnConflict, say: (String) -> Unit) = move(say, "feltöltve") {
+    private fun send(items: List<UploadItem>, mode: OnConflict, say: (String) -> Unit) = move(say, R.plurals.uploaded) {
         val c = need(); val dir = path
         val taken = c.list(dir).map { it.name }.toMutableSet()
         val todo = items.filterNot { mode == OnConflict.SKIP && it.name in taken }
@@ -119,7 +123,7 @@ class SftpModel(app: Application) : AndroidViewModel(app) {
         todo.size
     }
 
-    fun download(f: RemoteFile, target: SaveTarget, say: (String) -> Unit) = move(say, "letöltve") {
+    fun download(f: RemoteFile, target: SaveTarget, say: (String) -> Unit) = move(say, R.plurals.downloaded) {
         val c = need()
         val todo = c.walk(f)
         todo.forEachIndexed { i, (r, dir) ->
@@ -129,17 +133,17 @@ class SftpModel(app: Application) : AndroidViewModel(app) {
         todo.size
     }
 
-    private fun move(say: (String) -> Unit, verb: String, block: suspend () -> Int) {
-        if (transfer != null || job?.isActive == true) return say("Előbb várd meg a futó átvitel végét.")
+    private fun move(say: (String) -> Unit, @PluralsRes done: Int, block: suspend () -> Int) {
+        if (transfer != null || job?.isActive == true) return say(tr(R.string.transfer_wait))
         stopTransfer = false
         job = viewModelScope.launch {
-            app.sessions.transfer.value = "Fájlátvitel folyamatban"
+            app.sessions.transfer.value = tr(R.string.transfer_running)
             app.sessions.startService()
             try {
                 val n = withContext(Dispatchers.IO) { block() }
-                say(if (n == 1) "1 fájl $verb." else "$n fájl $verb.")
+                say(trn(done, n))
             } catch (e: Exception) {
-                say(if (stopTransfer) "Az átvitel megszakítva." else "Az átvitel nem sikerült: ${e.message}")
+                say(if (stopTransfer) tr(R.string.transfer_stopped) else tr(R.string.transfer_failed, e.message))
             } finally {
                 transfer = null
                 app.sessions.transfer.value = null
@@ -160,7 +164,7 @@ class SftpModel(app: Application) : AndroidViewModel(app) {
 
     fun fromUris(uris: List<Uri>): List<UploadItem> {
         val r = app.contentResolver
-        return uris.map { u -> UploadItem(SharedFolder.displayName(r, u), SharedFolder.size(r, u)) { r.openInputStream(u) ?: throw IOException("A fájl nem nyitható meg.") } }
+        return uris.map { u -> UploadItem(SharedFolder.displayName(r, u), SharedFolder.size(r, u)) { r.openInputStream(u) ?: throw IOException(tr(R.string.file_cannot_open)) } }
     }
 
     fun disconnect() {

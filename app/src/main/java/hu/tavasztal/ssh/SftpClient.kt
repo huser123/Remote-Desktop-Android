@@ -5,6 +5,8 @@ import com.jcraft.jsch.Session
 import com.jcraft.jsch.SftpATTRS
 import com.jcraft.jsch.SftpException
 import com.jcraft.jsch.SftpProgressMonitor
+import hu.tavasztal.R
+import hu.tavasztal.tr
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -23,7 +25,7 @@ class SftpClient(private val session: Session) : AutoCloseable {
     private fun open(): ChannelSftp = try {
         (session.openChannel("sftp") as ChannelSftp).apply { connect(15000) }
     } catch (e: com.jcraft.jsch.JSchException) {
-        throw IOException("Az SFTP nem érhető el a kiszolgálón: ${e.message}")
+        throw IOException(tr(R.string.sftp_unavailable, e.message))
     }
 
     private inline fun <T> op(block: (ChannelSftp) -> T): T = synchronized(this) {
@@ -56,7 +58,7 @@ class SftpClient(private val session: Session) : AutoCloseable {
 
     fun rename(from: String, to: String) {
         // Az SFTP egyes kiszolgálókon felülírná a célt; ezt előbb kizárjuk.
-        if (exists(to)) throw IOException("Ilyen nevű elem már van.")
+        if (exists(to)) throw IOException(tr(R.string.item_exists))
         op { it.rename(quote(from), quote(to)) }
     }
 
@@ -77,7 +79,7 @@ class SftpClient(private val session: Session) : AutoCloseable {
         try {
             try {
                 ch.put(input, quote(tmp), Monitor(progress), ChannelSftp.OVERWRITE)
-                if (!progress(-1)) throw IOException("Megszakítva")
+                if (!progress(-1)) throw IOException(tr(R.string.interrupted))
                 try { ch.rename(quote(tmp), quote(target)) } catch (_: SftpException) {
                     ch.rm(quote(target)) // régi kiszolgáló: létező célra nem nevez át
                     ch.rename(quote(tmp), quote(target))
@@ -93,7 +95,7 @@ class SftpClient(private val session: Session) : AutoCloseable {
         val ch = open()
         try {
             ch.get(quote(path), out, Monitor(progress))
-            if (!progress(-1)) throw IOException("Megszakítva")
+            if (!progress(-1)) throw IOException(tr(R.string.interrupted))
         } catch (e: SftpException) {
             throw IOException(describe(e))
         } finally { ch.disconnect() }
@@ -117,11 +119,11 @@ class SftpClient(private val session: Session) : AutoCloseable {
         fun quote(path: String): String = buildString { for (c in path) { if (c == '\\' || c == '*' || c == '?') append('\\'); append(c) } }
 
         fun describe(e: SftpException): String = when (e.id) {
-            ChannelSftp.SSH_FX_NO_SUCH_FILE -> "Nincs ilyen fájl vagy mappa."
-            ChannelSftp.SSH_FX_PERMISSION_DENIED -> "Nincs jogosultság a művelethez."
-            ChannelSftp.SSH_FX_CONNECTION_LOST, ChannelSftp.SSH_FX_NO_CONNECTION -> "Megszakadt a kapcsolat."
-            ChannelSftp.SSH_FX_OP_UNSUPPORTED -> "A kiszolgáló nem támogatja ezt a műveletet."
-            else -> e.message?.takeIf { it.isNotBlank() && it != "Failure" } ?: "A kiszolgáló visszautasította a műveletet."
+            ChannelSftp.SSH_FX_NO_SUCH_FILE -> tr(R.string.sftp_no_such_file)
+            ChannelSftp.SSH_FX_PERMISSION_DENIED -> tr(R.string.sftp_denied)
+            ChannelSftp.SSH_FX_CONNECTION_LOST, ChannelSftp.SSH_FX_NO_CONNECTION -> tr(R.string.connection_lost)
+            ChannelSftp.SSH_FX_OP_UNSUPPORTED -> tr(R.string.sftp_unsupported)
+            else -> e.message?.takeIf { it.isNotBlank() && it != "Failure" } ?: tr(R.string.sftp_refused)
         }
     }
 }

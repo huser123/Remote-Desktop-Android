@@ -14,6 +14,8 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import hu.tavasztal.App
 import hu.tavasztal.R
+import hu.tavasztal.tr
+import hu.tavasztal.trn
 import hu.tavasztal.ui.MainActivity
 import hu.tavasztal.ui.SessionActivity
 import kotlinx.coroutines.CoroutineScope
@@ -36,8 +38,6 @@ class SessionService : Service() {
     @OptIn(ExperimentalCoroutinesApi::class)
     override fun onCreate() {
         super.onCreate()
-        val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, "Aktív kapcsolatok", NotificationManager.IMPORTANCE_LOW))
         show(emptyList())
         wifi = applicationContext.getSystemService(WifiManager::class.java).createWifiLock(WifiManager.WIFI_MODE_FULL_LOW_LATENCY, "tavasztal").apply { setReferenceCounted(false); acquire() }
         val manager = App.of(this).sessions
@@ -56,16 +56,18 @@ class SessionService : Service() {
     }
 
     private fun show(live: List<RemoteSession>, transfer: String? = null) {
+        // Létező csatornánál ez csak a nevét frissíti, így nyelvváltás után is helyes.
+        getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(CHANNEL, tr(R.string.notif_channel), NotificationManager.IMPORTANCE_LOW))
         val open = if (live.size == 1) SessionActivity.intent(this, live[0].profile.id) else Intent(this, MainActivity::class.java)
         val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         val n: Notification = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_monitor)
-            .setContentTitle(if (live.size > 1) "${live.size} aktív kapcsolat" else live.firstOrNull()?.profile?.title ?: if (transfer != null) "Fájlátvitel" else "Kapcsolódás…")
-            .setContentText(transfer ?: if (live.size > 1) live.joinToString { it.profile.title } else "Koppints a visszatéréshez")
+            .setContentTitle(if (live.size > 1) trn(R.plurals.active_connections, live.size) else live.firstOrNull()?.profile?.title ?: if (transfer != null) tr(R.string.notif_transfer) else tr(R.string.notif_connecting))
+            .setContentText(transfer ?: if (live.size > 1) live.joinToString { it.profile.title } else tr(R.string.notif_return))
             .setOngoing(true).setSilent(true).setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setContentIntent(PendingIntent.getActivity(this, 0, open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), flags))
-            .apply { if (live.isNotEmpty()) addAction(0, "Bontás", PendingIntent.getService(this@SessionService, 1, Intent(this@SessionService, SessionService::class.java).setAction(ACTION_STOP), flags)) }
+            .apply { if (live.isNotEmpty()) addAction(0, tr(R.string.disconnect), PendingIntent.getService(this@SessionService, 1, Intent(this@SessionService, SessionService::class.java).setAction(ACTION_STOP), flags)) }
             .build()
         ServiceCompat.startForeground(this, 1, n, if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0)
     }

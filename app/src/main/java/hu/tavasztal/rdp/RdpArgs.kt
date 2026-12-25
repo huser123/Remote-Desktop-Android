@@ -1,10 +1,12 @@
 package hu.tavasztal.rdp
 
+import hu.tavasztal.R
 import hu.tavasztal.data.Profile
 import hu.tavasztal.data.Quality
 import hu.tavasztal.data.SecurityMode
 import hu.tavasztal.data.SoundMode
 import hu.tavasztal.session.DisplaySize
+import hu.tavasztal.tr
 
 /** A profil lefordítása FreeRDP-parancssorra (a natív könyvtár ezt értelmezi). */
 object RdpArgs {
@@ -55,7 +57,7 @@ object RdpArgs {
         add(flag("aero", rich)); add(flag("window-drag", rich)); add(flag("menu-anims", rich))
 
         if (r.remoteProgram.isNotBlank()) add("/app:" + quoteElement("program:${r.remoteProgram.trim()}"))
-        if (drivePath != null) add("/drive:Telefon,$drivePath")
+        if (drivePath != null) add("/drive:${tr(R.string.drive_name)},$drivePath")
         add(flag("clipboard", p.clipboard))
         add("/disp")
         if (r.printer) add("/printer:TavAsztal,Microsoft Print to PDF,default")

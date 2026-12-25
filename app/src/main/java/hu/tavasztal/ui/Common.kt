@@ -54,10 +54,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import hu.tavasztal.App
+import hu.tavasztal.R
 import hu.tavasztal.session.Login
 import hu.tavasztal.session.Prompt
 import hu.tavasztal.session.Prompter
 import hu.tavasztal.session.TrustAnswer
+import hu.tavasztal.tr
 
 @Composable
 fun PasswordField(value: String, onChange: (String) -> Unit, label: String, modifier: Modifier = Modifier, hint: String? = null, onDone: (() -> Unit)? = null) {
@@ -72,7 +74,7 @@ fun PasswordField(value: String, onChange: (String) -> Unit, label: String, modi
         keyboardActions = if (onDone != null) KeyboardActions(onGo = { onDone() }) else KeyboardActions.Default,
         trailingIcon = {
             IconButton({ show = !show }) {
-                Icon(if (show) Icons.Default.VisibilityOff else Icons.Default.Visibility, if (show) "Jelszó elrejtése" else "Jelszó megjelenítése")
+                Icon(if (show) Icons.Default.VisibilityOff else Icons.Default.Visibility, if (show) tr(R.string.password_hide) else tr(R.string.password_show))
             }
         },
     )
@@ -105,7 +107,7 @@ fun PromptDialog(prompter: Prompter) {
             onDismissRequest = { p.answer.complete(false) }, modifier = wide, properties = wideWindow,
             title = { Text(p.title) }, text = { Text(p.text) },
             confirmButton = { TextButton({ p.answer.complete(true) }) { Text(p.yes) } },
-            dismissButton = { TextButton({ p.answer.complete(false) }) { Text("Mégse") } },
+            dismissButton = { TextButton({ p.answer.complete(false) }) { Text(tr(R.string.cancel)) } },
         )
         is Prompt.Credentials -> CredentialsDialog(p)
         is Prompt.Certificate -> CertificateDialog(p)
@@ -128,15 +130,15 @@ private fun CredentialsDialog(p: Prompt.Credentials) {
         title = { Text(p.title) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
-                if (p.retry) Text(p.problem ?: "A gép nem fogadta el a nevet vagy a jelszót. Próbáld újra.", color = MaterialTheme.colorScheme.error)
-                if (p.needUser) PlainField(user, { user = it }, "Felhasználónév", if (askUser) Modifier.focusRequester(first) else Modifier)
-                if (p.domain != null) PlainField(domain, { domain = it }, "Tartomány (nem kötelező)")
-                PasswordField(pass, { pass = it }, "Jelszó", if (askUser) Modifier else Modifier.focusRequester(first), onDone = { ok() })
-                SwitchRow("Jelszó mentése a telefonon", keep, { keep = it })
+                if (p.retry) Text(p.problem ?: tr(R.string.bad_login), color = MaterialTheme.colorScheme.error)
+                if (p.needUser) PlainField(user, { user = it }, tr(R.string.user_name), if (askUser) Modifier.focusRequester(first) else Modifier)
+                if (p.domain != null) PlainField(domain, { domain = it }, tr(R.string.domain_optional))
+                PasswordField(pass, { pass = it }, tr(R.string.password), if (askUser) Modifier else Modifier.focusRequester(first), onDone = { ok() })
+                SwitchRow(tr(R.string.password_keep), keep, { keep = it })
             }
         },
-        confirmButton = { TextButton({ ok() }, enabled = !p.needUser || user.isNotBlank()) { Text("Belépés") } },
-        dismissButton = { TextButton({ p.answer.complete(null) }) { Text("Mégse") } },
+        confirmButton = { TextButton({ ok() }, enabled = !p.needUser || user.isNotBlank()) { Text(tr(R.string.sign_in)) } },
+        dismissButton = { TextButton({ p.answer.complete(null) }) { Text(tr(R.string.cancel)) } },
     )
 }
 
@@ -154,27 +156,27 @@ private fun CertificateDialog(p: Prompt.Certificate) {
     val changed = p.previous != null
     AlertDialog(
         onDismissRequest = {}, modifier = wide, properties = wideWindow,
-        title = { Text(if (changed) "Figyelem: megváltozott a ${p.what}" else "Ismeretlen ${p.what}") },
+        title = { Text(if (changed) tr(R.string.cert_changed_title, p.what) else tr(R.string.cert_unknown_title, p.what)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp)) {
                 Text(
-                    if (changed) "A(z) ${p.address} most mással azonosítja magát, mint korábban. Lehet, hogy újratelepítették, de az is, hogy valaki beékelődött a kapcsolatba. Csak akkor folytasd, ha tudod, mi változott."
-                    else "Most kapcsolódsz először ehhez: ${p.address}. Vesd össze az ujjlenyomatot a távoli gépen láthatóval, és csak egyezéskor fogadd el.",
+                    if (changed) tr(R.string.cert_changed_text, p.address)
+                    else tr(R.string.cert_unknown_text, p.address),
                     color = if (changed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
                 )
                 p.details.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
-                Fingerprint("Ujjlenyomat (SHA-256)", p.fingerprint)
-                p.previous?.let { Fingerprint("Korábban elfogadott", it) }
+                Fingerprint(tr(R.string.fingerprint_sha256), p.fingerprint)
+                p.previous?.let { Fingerprint(tr(R.string.fingerprint_previous), it) }
             }
         },
         confirmButton = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton({ p.answer.complete(TrustAnswer.ONCE) }) { Text("Csak most") }
-                if (changed) TextButton({ p.answer.complete(TrustAnswer.ALWAYS) }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text("Csere") }
-                else TextButton({ p.answer.complete(TrustAnswer.ALWAYS) }) { Text("Megbízom benne") }
+                TextButton({ p.answer.complete(TrustAnswer.ONCE) }) { Text(tr(R.string.trust_once)) }
+                if (changed) TextButton({ p.answer.complete(TrustAnswer.ALWAYS) }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text(tr(R.string.trust_replace)) }
+                else TextButton({ p.answer.complete(TrustAnswer.ALWAYS) }) { Text(tr(R.string.trust_always)) }
             }
         },
-        dismissButton = { TextButton({ p.answer.complete(TrustAnswer.REJECT) }) { Text("Mégse") } },
+        dismissButton = { TextButton({ p.answer.complete(TrustAnswer.REJECT) }) { Text(tr(R.string.cancel)) } },
     )
 }
 
@@ -194,8 +196,8 @@ fun LockGate(content: @Composable () -> Unit) {
     LaunchedEffect(Unit) { ask() }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize().padding(32.dp), Arrangement.spacedBy(16.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
-            Text("A TávAsztal zárolva van", style = MaterialTheme.typography.titleLarge)
-            Button(ask, Modifier.heightIn(min = 48.dp)) { Text("Feloldás") }
+            Text(tr(R.string.app_locked), style = MaterialTheme.typography.titleLarge)
+            Button(ask, Modifier.heightIn(min = 48.dp)) { Text(tr(R.string.unlock)) }
         }
     }
 }
@@ -204,7 +206,7 @@ fun canAuthenticate(a: Activity) = a.getSystemService(KeyguardManager::class.jav
 
 fun authenticate(a: Activity, onOk: () -> Unit) {
     if (!canAuthenticate(a)) return onOk() // közben kikapcsolták a képernyőzárat: ne zárjuk ki a felhasználót
-    val b = BiometricPrompt.Builder(a).setTitle("TávAsztal feloldása").setSubtitle("Ujjlenyomat vagy képernyőzár")
+    val b = BiometricPrompt.Builder(a).setTitle(tr(R.string.unlock_title)).setSubtitle(tr(R.string.unlock_subtitle))
     if (Build.VERSION.SDK_INT >= 30) b.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL)
     else @Suppress("DEPRECATION") b.setDeviceCredentialAllowed(true)
     b.build().authenticate(CancellationSignal(), a.mainExecutor, object : BiometricPrompt.AuthenticationCallback() {

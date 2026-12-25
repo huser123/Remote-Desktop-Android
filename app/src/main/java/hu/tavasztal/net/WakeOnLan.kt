@@ -1,5 +1,7 @@
 package hu.tavasztal.net
 
+import hu.tavasztal.R
+import hu.tavasztal.tr
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
@@ -19,7 +21,7 @@ object WakeOnLan {
     }
 
     fun send(mac: String, broadcast: String, port: Int) {
-        val m = requireNotNull(parseMac(mac)) { "Érvénytelen MAC-cím: $mac" }
+        val m = requireNotNull(parseMac(mac)) { tr(R.string.bad_mac, mac) }
         val data = magicPacket(m)
         DatagramSocket().use { s ->
             s.broadcast = true

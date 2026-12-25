@@ -1,5 +1,7 @@
 package hu.tavasztal.files
 
+import hu.tavasztal.Language
+import hu.tavasztal.TestTexts
 import hu.tavasztal.ssh.SftpClient
 import hu.tavasztal.ui.SftpModel
 import hu.tavasztal.vnc.InputQueue
@@ -13,6 +15,8 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 class NamesTest {
+    init { TestTexts.use(Language.HUNGARIAN) }
+
     @get:Rule val tmp = TemporaryFolder()
 
     @Test fun `idegen név nem vezethet ki a mappából`() {

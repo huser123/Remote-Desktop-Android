@@ -1,11 +1,13 @@
 package hu.tavasztal.data
 
+import hu.tavasztal.R
+import hu.tavasztal.tr
+import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import java.io.File
 
 /** A mentett kapcsolatok egyetlen JSON-fájlban; jelszó soha nincs benne. */
 class ProfileStore(private val file: File) {
@@ -59,7 +61,7 @@ class ProfileStore(private val file: File) {
         file.parentFile?.mkdirs()
         val tmp = File(file.path + ".tmp")
         tmp.outputStream().use { it.write(encode(list).toByteArray()); it.fd.sync() }
-        if (!tmp.renameTo(file)) throw java.io.IOException("A kapcsolatok mentése nem sikerült.")
+        if (!tmp.renameTo(file)) throw java.io.IOException(tr(R.string.store_failed))
         _profiles.value = list
     }
 

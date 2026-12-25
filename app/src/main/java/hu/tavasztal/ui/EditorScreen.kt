@@ -64,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import hu.tavasztal.App
+import hu.tavasztal.R
 import hu.tavasztal.data.DriveMode
 import hu.tavasztal.data.Profile
 import hu.tavasztal.data.ProfileStore
@@ -74,6 +75,7 @@ import hu.tavasztal.data.SecretStore.Kind
 import hu.tavasztal.data.SecurityMode
 import hu.tavasztal.data.SoundMode
 import hu.tavasztal.data.TouchMode
+import hu.tavasztal.tr
 import java.util.UUID
 
 private val profileSaver = Saver<Profile, String>({ ProfileStore.encode(listOf(it)) }, { ProfileStore.decode(it).first() })
@@ -103,12 +105,12 @@ fun EditorScreen(id: String?, nav: Nav, snack: SnackbarHostState, say: (String) 
 
     val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         p = p.copy(rdp = p.rdp.copy(microphone = ok))
-        if (!ok) say("Mikrofon-engedély nélkül a hang nem küldhető át.")
+        if (!ok) say(tr(R.string.mic_denied))
     }
     val pickKey = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) runCatching {
-            ctx.contentResolver.openInputStream(uri)!!.use { s -> s.readNBytesCompat(64 * 1024) }.also { require("PRIVATE KEY" in it) { "Ez nem privát kulcs. OpenSSH- vagy PEM-formátumú fájl kell." } }
-        }.onSuccess { key = it; p = p.copy(ssh = p.ssh.copy(useKey = true)) }.onFailure { say(it.message ?: "A kulcs nem olvasható.") }
+            ctx.contentResolver.openInputStream(uri)!!.use { s -> s.readNBytesCompat(64 * 1024) }.also { require("PRIVATE KEY" in it) { tr(R.string.key_not_private) } }
+        }.onSuccess { key = it; p = p.copy(ssh = p.ssh.copy(useKey = true)) }.onFailure { say(it.message ?: tr(R.string.key_unreadable)) }
     }
 
     fun leave() { if (changed) discard = true else nav.back() }
@@ -116,7 +118,7 @@ fun EditorScreen(id: String?, nav: Nav, snack: SnackbarHostState, say: (String) 
         tried = true
         val clean = p.copy(name = p.name.trim(), host = p.host.trim(), user = p.user.trim(), rdp = p.rdp.copy(gatewayHost = p.rdp.gatewayHost.trim()))
         p = clean
-        clean.validate().values.firstOrNull()?.let { return say("Javítandó: $it") }
+        clean.validate().values.firstOrNull()?.let { return say(tr(R.string.fix_needed, it)) }
         if (!clean.savePassword) app.secrets.put(clean.id, Kind.PASSWORD, null) else if (password.isNotEmpty()) app.secrets.put(clean.id, Kind.PASSWORD, password)
         if (gatewayPassword.isNotEmpty()) app.secrets.put(clean.id, Kind.GATEWAY_PASSWORD, gatewayPassword)
         key?.let { app.secrets.put(clean.id, Kind.SSH_KEY, it); app.secrets.put(clean.id, Kind.SSH_PASSPHRASE, passphrase) }
@@ -124,16 +126,16 @@ fun EditorScreen(id: String?, nav: Nav, snack: SnackbarHostState, say: (String) 
         if (!clean.ssh.useKey) { app.secrets.put(clean.id, Kind.SSH_KEY, null); app.secrets.put(clean.id, Kind.SSH_PASSPHRASE, null) }
         app.profiles.save(clean)
         nav.back()
-        if (app.sessions[clean.id]?.active == true) say("Mentve. A módosítás a következő kapcsolódáskor lép életbe.")
+        if (app.sessions[clean.id]?.active == true) say(tr(R.string.saved_applies_later))
     }
     BackHandler { leave() }
 
     Scaffold(
         snackbarHost = { SnackbarHost(snack) },
         topBar = {
-            TopAppBar({ Text(if (id == null) "Új kapcsolat" else "Szerkesztés") },
-                navigationIcon = { IconButton({ leave() }) { Icon(Icons.Default.Close, "Bezárás") } },
-                actions = { TextButton({ save() }) { Text("Mentés") } })
+            TopAppBar({ Text(if (id == null) tr(R.string.new_connection) else tr(R.string.edit)) },
+                navigationIcon = { IconButton({ leave() }) { Icon(Icons.Default.Close, tr(R.string.close)) } },
+                actions = { TextButton({ save() }) { Text(tr(R.string.save)) } })
         },
     ) { pad ->
         Column(Modifier.fillMaxSize().padding(pad).imePadding().verticalScroll(rememberScrollState()).padding(16.dp), Arrangement.spacedBy(12.dp)) {
@@ -147,109 +149,109 @@ fun EditorScreen(id: String?, nav: Nav, snack: SnackbarHostState, say: (String) 
             }
             Text(
                 when (p.protocol) {
-                    Protocol.RDP -> "Windows távoli asztal, valamint xrdp, GNOME és KDE távoli asztal Linuxon."
-                    Protocol.VNC -> "Bármilyen gép VNC-kiszolgálója (TigerVNC, x11vnc, wayvnc, TightVNC…)."
-                    Protocol.SSH -> "Fájlküldés és -fogadás SFTP-vel; alagútként a többi kapcsolat is használhatja."
+                    Protocol.RDP -> tr(R.string.about_rdp)
+                    Protocol.VNC -> tr(R.string.about_vnc)
+                    Protocol.SSH -> tr(R.string.about_ssh)
                 },
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            PlainField(p.name, { p = p.copy(name = it) }, "Név (nem kötelező)")
+            PlainField(p.name, { p = p.copy(name = it) }, tr(R.string.name_optional))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PlainField(p.host, { p = p.copy(host = it) }, "Gépnév vagy IP-cím", Modifier.weight(1f), errors["host"], uri = true)
+                PlainField(p.host, { p = p.copy(host = it) }, tr(R.string.host_or_ip), Modifier.weight(1f), errors["host"], uri = true)
                 PlainField(portText, { portText = it.filter(Char::isDigit).take(5); p = p.copy(port = portText.toIntOrNull() ?: 0) }, "Port", Modifier.weight(0.42f), errors["port"], number = true)
             }
-            PlainField(p.user, { p = p.copy(user = it) }, "Felhasználónév", hint = if (p.protocol == Protocol.VNC) "Csak ha a kiszolgáló kéri" else null)
-            if (p.protocol == Protocol.RDP) PlainField(p.rdp.domain, { p = p.copy(rdp = p.rdp.copy(domain = it)) }, "Tartomány (nem kötelező)")
-            SwitchRow("Jelszó mentése", p.savePassword, { p = p.copy(savePassword = it) }, "Titkosítva, a telefon biztonsági chipjéhez kötött kulccsal")
-            if (p.savePassword) PasswordField(password, { password = it }, "Jelszó", hint = if (hasPassword) "Mentve. Hagyd üresen, ha nem változik." else "Üresen hagyva kapcsolódáskor kérdezi meg.")
-            OutlinedButton({ tried = true; if (p.validate().keys.none { it == "host" || it == "port" }) testing = true }) { Text("Kapcsolat tesztelése") }
+            PlainField(p.user, { p = p.copy(user = it) }, tr(R.string.user_name), hint = if (p.protocol == Protocol.VNC) tr(R.string.only_if_server_asks) else null)
+            if (p.protocol == Protocol.RDP) PlainField(p.rdp.domain, { p = p.copy(rdp = p.rdp.copy(domain = it)) }, tr(R.string.domain_optional))
+            SwitchRow(tr(R.string.password_save), p.savePassword, { p = p.copy(savePassword = it) }, tr(R.string.password_save_note))
+            if (p.savePassword) PasswordField(password, { password = it }, tr(R.string.password), hint = if (hasPassword) tr(R.string.password_saved_hint) else tr(R.string.password_ask_hint))
+            OutlinedButton({ tried = true; if (p.validate().keys.none { it == "host" || it == "port" }) testing = true }) { Text(tr(R.string.test_connection)) }
 
-            if (p.protocol == Protocol.SSH) Section("SSH-kulcs és kezdőmappa", open = true) {
-                SwitchRow("Belépés privát kulccsal", p.ssh.useKey, { p = p.copy(ssh = p.ssh.copy(useKey = it)) }, if (key != null) "Kulcs kiválasztva" else if (hasKey) "Kulcs mentve" else "Még nincs kulcs")
+            if (p.protocol == Protocol.SSH) Section(tr(R.string.sec_ssh_key), open = true) {
+                SwitchRow(tr(R.string.use_key), p.ssh.useKey, { p = p.copy(ssh = p.ssh.copy(useKey = it)) }, if (key != null) tr(R.string.key_chosen) else if (hasKey) tr(R.string.key_saved) else tr(R.string.key_none))
                 if (p.ssh.useKey) {
-                    OutlinedButton({ pickKey.launch(arrayOf("*/*")) }) { Text(if (hasKey || key != null) "Másik kulcsfájl" else "Kulcsfájl kiválasztása") }
-                    PasswordField(passphrase, { passphrase = it }, "Kulcs jelmondata", hint = "Csak ha a kulcs jelmondattal védett")
+                    OutlinedButton({ pickKey.launch(arrayOf("*/*")) }) { Text(if (hasKey || key != null) tr(R.string.key_other) else tr(R.string.key_choose)) }
+                    PasswordField(passphrase, { passphrase = it }, tr(R.string.key_passphrase), hint = tr(R.string.key_passphrase_hint))
                 }
-                PlainField(p.ssh.startPath, { p = p.copy(ssh = p.ssh.copy(startPath = it)) }, "Kezdőmappa", hint = "Üresen: a saját mappa")
+                PlainField(p.ssh.startPath, { p = p.copy(ssh = p.ssh.copy(startPath = it)) }, tr(R.string.start_folder), hint = tr(R.string.start_folder_hint))
             } else {
-                Section("Kijelző") {
+                Section(tr(R.string.sec_display)) {
                     val d = p.display
-                    Choice("Felbontás", ResolutionMode.entries, d.mode, { it.label }) { p = p.copy(display = d.copy(mode = it)) }
+                    Choice(tr(R.string.resolution), ResolutionMode.entries, d.mode, { it.label }) { p = p.copy(display = d.copy(mode = it)) }
                     if (d.mode == ResolutionMode.FIXED) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PlainField(if (d.width == 0) "" else d.width.toString(), { p = p.copy(display = d.copy(width = it.filter(Char::isDigit).take(4).toIntOrNull() ?: 0)) }, "Szélesség", Modifier.weight(1f), errors["width"], number = true)
-                        PlainField(if (d.height == 0) "" else d.height.toString(), { p = p.copy(display = d.copy(height = it.filter(Char::isDigit).take(4).toIntOrNull() ?: 0)) }, "Magasság", Modifier.weight(1f), errors["height"], number = true)
+                        PlainField(if (d.width == 0) "" else d.width.toString(), { p = p.copy(display = d.copy(width = it.filter(Char::isDigit).take(4).toIntOrNull() ?: 0)) }, tr(R.string.width), Modifier.weight(1f), errors["width"], number = true)
+                        PlainField(if (d.height == 0) "" else d.height.toString(), { p = p.copy(display = d.copy(height = it.filter(Char::isDigit).take(4).toIntOrNull() ?: 0)) }, tr(R.string.height), Modifier.weight(1f), errors["height"], number = true)
                     } else {
-                        Text("Méretarány: ${d.scalePercent}%")
+                        Text(tr(R.string.scale, d.scalePercent))
                         Slider(d.scalePercent.toFloat(), { p = p.copy(display = d.copy(scalePercent = (it / 25).toInt() * 25)) }, valueRange = 100f..300f, steps = 7)
-                        if (p.protocol == Protocol.RDP) SwitchRow("A távoli gép nagyítson", d.serverScaling, { p = p.copy(display = d.copy(serverScaling = it)) }, "Élesebb kép Windows 10/11 esetén, de több adat. Kikapcsolva kisebb felbontást kér.")
-                        if (p.protocol == Protocol.VNC) SwitchRow("Távoli kép átméretezése", p.vnc.remoteResize, { p = p.copy(vnc = p.vnc.copy(remoteResize = it)) }, "Ha a kiszolgáló engedi (például TigerVNC)")
+                        if (p.protocol == Protocol.RDP) SwitchRow(tr(R.string.server_scaling), d.serverScaling, { p = p.copy(display = d.copy(serverScaling = it)) }, tr(R.string.server_scaling_note))
+                        if (p.protocol == Protocol.VNC) SwitchRow(tr(R.string.remote_resize), p.vnc.remoteResize, { p = p.copy(vnc = p.vnc.copy(remoteResize = it)) }, tr(R.string.remote_resize_note))
                     }
-                    Choice("Színmélység", listOf(32, 24, 16, 15), d.colorDepth, { "$it bit" }) { p = p.copy(display = d.copy(colorDepth = it)) }
-                    if (p.protocol == Protocol.RDP) Choice("Virtuális monitorok", listOf(1, 2, 3, 4), d.monitors, { if (it == 1) "Egy" else "$it egymás mellett" }) { p = p.copy(display = d.copy(monitors = it)) }
-                    Choice("Minőség", Quality.entries, p.quality, { it.label }) { p = p.copy(quality = it) }
+                    Choice(tr(R.string.color_depth), listOf(32, 24, 16, 15), d.colorDepth, { "$it bit" }) { p = p.copy(display = d.copy(colorDepth = it)) }
+                    if (p.protocol == Protocol.RDP) Choice(tr(R.string.virtual_monitors), listOf(1, 2, 3, 4), d.monitors, { if (it == 1) tr(R.string.monitor_one) else tr(R.string.monitors_side, it) }) { p = p.copy(display = d.copy(monitors = it)) }
+                    Choice(tr(R.string.quality), Quality.entries, p.quality, { it.label }) { p = p.copy(quality = it) }
                 }
-                Section("Vezérlés és kapcsolat") {
-                    Choice("Érintés", TouchMode.entries, p.touchMode, { it.label }) { p = p.copy(touchMode = it) }
-                    SwitchRow("Közös vágólap", p.clipboard, { p = p.copy(clipboard = it) }, if (p.protocol == Protocol.RDP) "Szöveg és kép" else "Szöveg")
-                    SwitchRow("Automatikus újracsatlakozás", p.autoReconnect, { p = p.copy(autoReconnect = it) })
+                Section(tr(R.string.sec_control)) {
+                    Choice(tr(R.string.touch), TouchMode.entries, p.touchMode, { it.label }) { p = p.copy(touchMode = it) }
+                    SwitchRow(tr(R.string.shared_clipboard), p.clipboard, { p = p.copy(clipboard = it) }, if (p.protocol == Protocol.RDP) tr(R.string.clip_text_image) else tr(R.string.clip_text))
+                    SwitchRow(tr(R.string.auto_reconnect), p.autoReconnect, { p = p.copy(autoReconnect = it) })
                     if (p.protocol == Protocol.VNC) {
-                        SwitchRow("Csak megfigyelés", p.vnc.viewOnly, { p = p.copy(vnc = p.vnc.copy(viewOnly = it)) })
-                        SwitchRow("Titkosítatlan kapcsolat engedélyezése", p.vnc.allowUnencrypted, { p = p.copy(vnc = p.vnc.copy(allowUnencrypted = it)) }, "Kikapcsolva a program rákérdez. Idegen hálózaton használj SSH-alagutat.")
+                        SwitchRow(tr(R.string.view_only), p.vnc.viewOnly, { p = p.copy(vnc = p.vnc.copy(viewOnly = it)) })
+                        SwitchRow(tr(R.string.allow_unencrypted), p.vnc.allowUnencrypted, { p = p.copy(vnc = p.vnc.copy(allowUnencrypted = it)) }, tr(R.string.allow_unencrypted_note))
                     }
                 }
                 if (p.protocol == Protocol.RDP) {
-                    Section("Hang, fájlok, nyomtató") {
-                        Choice("Hang", SoundMode.entries, p.rdp.sound, { it.label }) { p = p.copy(rdp = p.rdp.copy(sound = it)) }
-                        SwitchRow("Mikrofon átadása", p.rdp.microphone, {
+                    Section(tr(R.string.sec_devices)) {
+                        Choice(tr(R.string.sound), SoundMode.entries, p.rdp.sound, { it.label }) { p = p.copy(rdp = p.rdp.copy(sound = it)) }
+                        SwitchRow(tr(R.string.microphone), p.rdp.microphone, {
                             if (it && ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) askMic.launch(Manifest.permission.RECORD_AUDIO)
                             else p = p.copy(rdp = p.rdp.copy(microphone = it))
                         })
-                        Choice("Meghajtó a távoli gépen", DriveMode.entries, p.rdp.drive, { it.label }) {
+                        Choice(tr(R.string.drive), DriveMode.entries, p.rdp.drive, { it.label }) {
                             p = p.copy(rdp = p.rdp.copy(drive = it))
                             if (it == DriveMode.ALL_STORAGE && Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager())
-                                runCatching { ctx.startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, "package:${ctx.packageName}".toUri())) }.onFailure { say("Add meg a „Minden fájl kezelése” engedélyt a rendszerbeállításokban.") }
+                                runCatching { ctx.startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, "package:${ctx.packageName}".toUri())) }.onFailure { say(tr(R.string.all_files_hint)) }
                         }
-                        SwitchRow("Nyomtató átadása", p.rdp.printer, { p = p.copy(rdp = p.rdp.copy(printer = it)) }, "A nyomat PDF-ként érkezik, és a telefon nyomtatóján vagy fájlba menthető")
+                        SwitchRow(tr(R.string.printer), p.rdp.printer, { p = p.copy(rdp = p.rdp.copy(printer = it)) }, tr(R.string.printer_note))
                     }
-                    Section("Biztonság és teljesítmény") {
-                        Choice("Titkosítás", SecurityMode.entries, p.rdp.security, { it.label }) { p = p.copy(rdp = p.rdp.copy(security = it)) }
-                        SwitchRow("Grafikus folyamat (GFX)", p.rdp.gfx, { p = p.copy(rdp = p.rdp.copy(gfx = it)) }, "Gyorsabb képátvitel Windows 8 és újabb xrdp esetén")
+                    Section(tr(R.string.sec_security)) {
+                        Choice(tr(R.string.encryption), SecurityMode.entries, p.rdp.security, { it.label }) { p = p.copy(rdp = p.rdp.copy(security = it)) }
+                        SwitchRow(tr(R.string.gfx), p.rdp.gfx, { p = p.copy(rdp = p.rdp.copy(gfx = it)) }, tr(R.string.gfx_note))
                         SwitchRow("H.264", p.rdp.h264, { p = p.copy(rdp = p.rdp.copy(h264 = it)) }, enabled = p.rdp.gfx)
-                        SwitchRow("Hardveres H.264-dekódolás", p.rdp.hardwareDecode, { p = p.copy(rdp = p.rdp.copy(hardwareDecode = it)) }, "Kísérleti. Kapcsold ki, ha hibás a kép.", enabled = p.rdp.gfx && p.rdp.h264)
-                        SwitchRow("Felügyeleti munkamenet", p.rdp.adminSession, { p = p.copy(rdp = p.rdp.copy(adminSession = it)) }, "Windows Server /admin mód")
-                        PlainField(p.rdp.remoteProgram, { p = p.copy(rdp = p.rdp.copy(remoteProgram = it)) }, "Indítandó program", hint = "Üresen: teljes asztal")
-                        PlainField(p.rdp.loadBalanceInfo, { p = p.copy(rdp = p.rdp.copy(loadBalanceInfo = it)) }, "Terheléselosztási adat", hint = "Csak kiszolgálófarmhoz")
+                        SwitchRow(tr(R.string.hw_h264), p.rdp.hardwareDecode, { p = p.copy(rdp = p.rdp.copy(hardwareDecode = it)) }, tr(R.string.hw_h264_note), enabled = p.rdp.gfx && p.rdp.h264)
+                        SwitchRow(tr(R.string.admin_session), p.rdp.adminSession, { p = p.copy(rdp = p.rdp.copy(adminSession = it)) }, tr(R.string.admin_session_note))
+                        PlainField(p.rdp.remoteProgram, { p = p.copy(rdp = p.rdp.copy(remoteProgram = it)) }, tr(R.string.remote_program), hint = tr(R.string.remote_program_hint))
+                        PlainField(p.rdp.loadBalanceInfo, { p = p.copy(rdp = p.rdp.copy(loadBalanceInfo = it)) }, tr(R.string.load_balance), hint = tr(R.string.load_balance_hint))
                     }
-                    Section("Távoli asztali átjáró") {
-                        PlainField(p.rdp.gatewayHost, { p = p.copy(rdp = p.rdp.copy(gatewayHost = it)) }, "Átjáró címe", hint = "Üresen: nincs átjáró", uri = true)
+                    Section(tr(R.string.sec_gateway)) {
+                        PlainField(p.rdp.gatewayHost, { p = p.copy(rdp = p.rdp.copy(gatewayHost = it)) }, tr(R.string.gateway_host), hint = tr(R.string.gateway_host_hint), uri = true)
                         if (p.rdp.gatewayHost.isNotBlank()) {
-                            PlainField(if (p.rdp.gatewayPort == 0) "" else p.rdp.gatewayPort.toString(), { p = p.copy(rdp = p.rdp.copy(gatewayPort = it.filter(Char::isDigit).take(5).toIntOrNull() ?: 0)) }, "Átjáró portja", error = errors["gatewayPort"], number = true)
-                            PlainField(p.rdp.gatewayUser, { p = p.copy(rdp = p.rdp.copy(gatewayUser = it)) }, "Átjáró-felhasználó", hint = "Üresen: ugyanaz, mint a gépen")
-                            PlainField(p.rdp.gatewayDomain, { p = p.copy(rdp = p.rdp.copy(gatewayDomain = it)) }, "Átjáró-tartomány")
-                            PasswordField(gatewayPassword, { gatewayPassword = it }, "Átjáró-jelszó")
+                            PlainField(if (p.rdp.gatewayPort == 0) "" else p.rdp.gatewayPort.toString(), { p = p.copy(rdp = p.rdp.copy(gatewayPort = it.filter(Char::isDigit).take(5).toIntOrNull() ?: 0)) }, tr(R.string.gateway_port), error = errors["gatewayPort"], number = true)
+                            PlainField(p.rdp.gatewayUser, { p = p.copy(rdp = p.rdp.copy(gatewayUser = it)) }, tr(R.string.gateway_user), hint = tr(R.string.gateway_user_hint))
+                            PlainField(p.rdp.gatewayDomain, { p = p.copy(rdp = p.rdp.copy(gatewayDomain = it)) }, tr(R.string.gateway_domain))
+                            PasswordField(gatewayPassword, { gatewayPassword = it }, tr(R.string.gateway_password))
                         }
                     }
                 }
                 val tunnels = profiles.filter { it.protocol == Protocol.SSH && it.id != p.id }
-                Section("SSH-alagút") {
-                    Choice("Kapcsolódás ezen át", listOf<Profile?>(null) + tunnels, tunnels.firstOrNull { it.id == p.sshTunnelId }, { it?.title ?: "Közvetlenül" }) { p = p.copy(sshTunnelId = it?.id) }
-                    Text(if (tunnels.isEmpty()) "Előbb vegyél fel egy SSH-kapcsolatot; utána itt választható." else "A gépnevet és a portot az SSH-kiszolgáló felől nézve add meg.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Section(tr(R.string.sec_tunnel)) {
+                    Choice(tr(R.string.connect_via), listOf<Profile?>(null) + tunnels, tunnels.firstOrNull { it.id == p.sshTunnelId }, { it?.title ?: tr(R.string.directly) }) { p = p.copy(sshTunnelId = it?.id) }
+                    Text(if (tunnels.isEmpty()) tr(R.string.tunnel_none) else tr(R.string.tunnel_note), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            Section("Ébresztés (Wake-on-LAN)") {
-                PlainField(p.wol.mac, { p = p.copy(wol = p.wol.copy(mac = it.trim())) }, "MAC-cím", error = errors["mac"], hint = "Például 00:11:22:AA:BB:CC")
-                PlainField(p.wol.broadcast, { p = p.copy(wol = p.wol.copy(broadcast = it.trim())) }, "Szórási cím", hint = "Azonos hálózaton jó az alapérték")
-                PlainField(if (p.wol.port == 0) "" else p.wol.port.toString(), { p = p.copy(wol = p.wol.copy(port = it.filter(Char::isDigit).take(5).toIntOrNull() ?: 0)) }, "UDP-port", error = errors["wolPort"], number = true)
-                SwitchRow("Ébresztés minden kapcsolódás előtt", p.wol.beforeConnect, { p = p.copy(wol = p.wol.copy(beforeConnect = it)) })
+            Section(tr(R.string.wake)) {
+                PlainField(p.wol.mac, { p = p.copy(wol = p.wol.copy(mac = it.trim())) }, tr(R.string.mac_address), error = errors["mac"], hint = tr(R.string.mac_hint))
+                PlainField(p.wol.broadcast, { p = p.copy(wol = p.wol.copy(broadcast = it.trim())) }, tr(R.string.broadcast), hint = tr(R.string.broadcast_hint))
+                PlainField(if (p.wol.port == 0) "" else p.wol.port.toString(), { p = p.copy(wol = p.wol.copy(port = it.filter(Char::isDigit).take(5).toIntOrNull() ?: 0)) }, tr(R.string.udp_port), error = errors["wolPort"], number = true)
+                SwitchRow(tr(R.string.wake_before), p.wol.beforeConnect, { p = p.copy(wol = p.wol.copy(beforeConnect = it)) })
             }
         }
     }
     if (testing) ProbeDialog(p.copy(host = p.host.trim())) { testing = false }
     if (discard) AlertDialog(
         onDismissRequest = { discard = false },
-        title = { Text("Elveted a módosításokat?") },
-        confirmButton = { TextButton({ discard = false; nav.back() }) { Text("Elvetés") } },
-        dismissButton = { TextButton({ discard = false }) { Text("Szerkesztés folytatása") } },
+        title = { Text(tr(R.string.discard_title)) },
+        confirmButton = { TextButton({ discard = false; nav.back() }) { Text(tr(R.string.discard)) } },
+        dismissButton = { TextButton({ discard = false }) { Text(tr(R.string.keep_editing)) } },
     )
 }
 
@@ -258,7 +260,7 @@ private fun java.io.InputStream.readNBytesCompat(max: Int): String {
     val buf = ByteArray(max + 1)
     var n = 0
     while (n < buf.size) { val r = read(buf, n, buf.size - n); if (r < 0) break; n += r }
-    require(n <= max) { "A fájl túl nagy ahhoz, hogy kulcs legyen." }
+    require(n <= max) { tr(R.string.key_too_large) }
     return String(buf, 0, n)
 }
 
@@ -267,7 +269,7 @@ private fun Section(title: String, open: Boolean = false, content: @Composable C
     var shown by rememberSaveable(title) { mutableStateOf(open) }
     Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(Modifier.fillMaxWidth()) {
-            Row(Modifier.fillMaxWidth().clickable(onClickLabel = if (shown) "Becsukás" else "Kinyitás") { shown = !shown }.padding(16.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().clickable(onClickLabel = if (shown) tr(R.string.collapse) else tr(R.string.expand)) { shown = !shown }.padding(16.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
                 Icon(if (shown) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null)
             }

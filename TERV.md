@@ -77,6 +77,8 @@ native/    a JNI-kód, a CMake-projekt és a könyvtárfoltok
 | Több monitor | 1–4 egymás melletti virtuális monitor | A telefonnak egy kijelzője van, ezért a monitorok között ugrani lehet, vagy az egészet áttekinteni. |
 | Fájlvágólap | nincs, helyette meghajtó-átirányítás | A távoli gépen „Telefon” meghajtóként látszó mappa másolásra ugyanazt adja, kevesebb hibalehetőséggel. |
 | Nyomtatás | a távoli gép PDF-et ad, azt az Android nyomtatja | Nem kell telefonra való nyomtatóillesztő; a PDF menthető is. |
+| Szövegbevitel | karakterként (RDP: Unicode, VNC: keysym), Shift nélkül | Így a távoli kiosztástól függetlenül az érkezik, amit a telefonon leütöttél. Ezért a távoli gépen beragadt Shift vagy Ctrl magától nem oldódna fel; az app gépelés előtt mindkettőt leüti és felengedi. Az Alt és a Win kimarad, mert egymagában menüt nyit. |
+| Nyelv | angol alap, magyar fordítás, a választás az appon belül | Az Android saját alkalmazásonkénti nyelvváltója csak a 13-as verziótól van, és két helyen lehetne állítani ugyanazt. |
 | Hang | a FreeRDP androidos hanghátterei | Karbantartott, a fő projekt része; lejátszás és mikrofon is megy vele. |
 | OpenSSL | 3.5 LTS, modulok nélkül, saját fordításban | A VNC-jelszóhoz DES kell, ami az OpenSSL 3-ban a „legacy” szolgáltatóban van; ez most a könyvtár része. |
 

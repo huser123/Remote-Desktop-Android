@@ -12,7 +12,6 @@ import android.os.Bundle
 import android.view.KeyEvent
 import android.view.WindowManager
 import android.widget.Toast
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -36,7 +35,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Egy távoli asztal teljes képernyőn. */
-class SessionActivity : ComponentActivity() {
+class SessionActivity : LocalizedActivity() {
     private var session by mutableStateOf<RemoteSession?>(null)
     private lateinit var desktop: RemoteDesktopView
     private val app get() = App.of(this)
@@ -92,7 +91,7 @@ class SessionActivity : ComponentActivity() {
             launch {
                 s.state.collect {
                     desktop.keepScreenOn = s.active
-                    if (it is SessionState.Connected) { lastClip = 0; if (hasWindowFocus()) syncClipboard() }
+                    if (it is SessionState.Connected) { desktop.keyboard?.resync(); lastClip = 0; if (hasWindowFocus()) syncClipboard() }
                     if (it is SessionState.Ended && it.message == null) { app.sessions.forget(p.id); finish() }
                 }
             }
@@ -116,7 +115,7 @@ class SessionActivity : ComponentActivity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) { hideBars(); syncClipboard() } else if (::desktop.isInitialized) desktop.release()
+        if (hasFocus) { hideBars(); syncClipboard(); if (::desktop.isInitialized) desktop.keyboard?.resync() } else if (::desktop.isInitialized) desktop.release()
     }
 
     private fun hideBars() = WindowCompat.getInsetsController(window, window.decorView).run {

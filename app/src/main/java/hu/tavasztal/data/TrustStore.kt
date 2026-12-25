@@ -1,10 +1,12 @@
 package hu.tavasztal.data
 
+import hu.tavasztal.R
+import hu.tavasztal.tr
+import java.io.File
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
-import java.io.File
 
 /**
  * Az elfogadott tanúsítványok és SSH-gépkulcsok ("első használatkor megbízunk benne").
@@ -49,7 +51,7 @@ class TrustStore(private val file: File) {
         file.parentFile?.mkdirs()
         val tmp = File(file.path + ".tmp")
         tmp.writeText(json.encodeToString(ser, map))
-        if (!tmp.renameTo(file)) throw java.io.IOException("A megbízható ujjlenyomatok mentése nem sikerült.")
+        if (!tmp.renameTo(file)) throw java.io.IOException(tr(R.string.trust_store_failed))
     }
 }
 

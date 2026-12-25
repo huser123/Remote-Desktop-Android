@@ -2,6 +2,7 @@ package hu.tavasztal.data
 
 import android.content.Context
 import androidx.core.content.edit
+import hu.tavasztal.Language
 
 class AppSettings(context: Context) {
     private val p = context.getSharedPreferences("beallitasok", Context.MODE_PRIVATE)
@@ -19,6 +20,11 @@ class AppSettings(context: Context) {
     var invertScroll by bool("invertScroll", false)
     var haptics by bool("haptics", true)
     var landscape by bool("landscape", true)
+
+    /** A felület nyelve; alapértéke a rendszerét követi. Átállítani az [hu.tavasztal.App.setLanguage] függvénnyel kell. */
+    var language: Language
+        get() = Language.of(p.getString("language", null))
+        set(v) = p.edit { putString("language", v.tag) }
 
     /** Trackpad-érzékenység százalékban. */
     var sensitivity: Int

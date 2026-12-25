@@ -3,8 +3,10 @@ package hu.tavasztal
 import android.app.Activity
 import android.app.Application
 import android.content.Context
+import android.content.res.Configuration
 import android.os.Bundle
 import android.os.SystemClock
+import android.provider.DocumentsContract
 import android.system.Os
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -13,6 +15,7 @@ import hu.tavasztal.data.AppSettings
 import hu.tavasztal.data.ProfileStore
 import hu.tavasztal.data.SecretStore
 import hu.tavasztal.data.TrustStore
+import hu.tavasztal.files.SharedFolderProvider
 import hu.tavasztal.session.SessionManager
 import hu.tavasztal.session.SessionServices
 import hu.tavasztal.ssh.SshConnector
@@ -36,6 +39,30 @@ class App : Application(), SessionServices {
     var unlocked by mutableStateOf(false)
     private var visible = 0
     private var hiddenAt = 0L
+
+    /** A tartalomszolgáltató még az onCreate előtt elindul, ezért a szövegeknek már itt élniük kell. */
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(base)
+        Texts.apply(this, settings.language)
+    }
+
+    /** A rendszer nyelve futás közben változott. */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        refreshLanguage()
+    }
+
+    fun setLanguage(choice: Language) {
+        settings.language = choice
+        refreshLanguage()
+    }
+
+    /** A nyitott képernyőket maguk az activityk hozzák létre újra; itt az értesítés és a Fájlok alkalmazás felirata frissül. */
+    private fun refreshLanguage() {
+        if (!Texts.apply(this, settings.language)) return
+        sessions.refreshNotification()
+        contentResolver.notifyChange(DocumentsContract.buildRootsUri(SharedFolderProvider.authority(packageName)), null)
+    }
 
     override fun onCreate() {
         super.onCreate()

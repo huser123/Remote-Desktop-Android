@@ -54,16 +54,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import hu.tavasztal.App
+import hu.tavasztal.R
 import hu.tavasztal.data.Profile
 import hu.tavasztal.data.Protocol
 import hu.tavasztal.net.Probe
 import hu.tavasztal.net.WakeOnLan
 import hu.tavasztal.session.RemoteSession
 import hu.tavasztal.session.SessionState
+import hu.tavasztal.tr
+import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.UUID
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -85,42 +87,42 @@ fun ConnectionList(nav: Nav, snack: SnackbarHostState, say: (String) -> Unit) {
         snackbarHost = { SnackbarHost(snack) },
         topBar = {
             TopAppBar({ Text("TávAsztal") }, actions = {
-                IconButton({ nav.go(Route.SHARED) }) { Icon(Icons.Default.FolderShared, "Megosztott mappa") }
-                IconButton({ nav.go(Route.SETTINGS) }) { Icon(Icons.Default.Settings, "Beállítások") }
+                IconButton({ nav.go(Route.SHARED) }) { Icon(Icons.Default.FolderShared, tr(R.string.shared_folder)) }
+                IconButton({ nav.go(Route.SETTINGS) }) { Icon(Icons.Default.Settings, tr(R.string.settings)) }
             })
         },
         floatingActionButton = {
-            if (profiles.isNotEmpty()) ExtendedFloatingActionButton(onClick = { nav.go(Route.edit(null)) }, icon = { Icon(Icons.Default.Add, null) }, text = { Text("Új kapcsolat") })
+            if (profiles.isNotEmpty()) ExtendedFloatingActionButton(onClick = { nav.go(Route.edit(null)) }, icon = { Icon(Icons.Default.Add, null) }, text = { Text(tr(R.string.new_connection)) })
         },
     ) { pad ->
         if (profiles.isEmpty()) {
             Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(32.dp), Arrangement.spacedBy(14.dp, Alignment.CenterVertically)) {
                 Icon(Icons.Default.DesktopWindows, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
-                Text("Még nincs mentett kapcsolat", style = MaterialTheme.typography.headlineSmall)
-                Text("Windows és xrdp-s Linux géphez válaszd az RDP-t, VNC-kiszolgálóhoz a VNC-t, fájlküldéshez az SSH-t.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Button({ nav.go(Route.edit(null)) }) { Text("Kapcsolat felvétele") }
+                Text(tr(R.string.list_empty), style = MaterialTheme.typography.headlineSmall)
+                Text(tr(R.string.list_empty_text), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Button({ nav.go(Route.edit(null)) }) { Text(tr(R.string.add_connection)) }
             }
         } else {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, pad.calculateTopPadding() + 4.dp, 16.dp, pad.calculateBottomPadding() + 96.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(profiles.sortedWith(compareByDescending<Profile> { it.lastUsed }.thenBy { it.title.lowercase() }), key = { it.id }) { p ->
                     ConnectionRow(p, live[p.id], onOpen = { open(p) }) { close ->
-                        DropdownMenuItem({ Text("Szerkesztés") }, { close(); nav.go(Route.edit(p.id)) })
-                        DropdownMenuItem({ Text("Kapcsolat tesztelése") }, { close(); testing = p })
-                        if (p.wol.mac.isNotBlank()) DropdownMenuItem({ Text("Ébresztés (Wake-on-LAN)") }, {
+                        DropdownMenuItem({ Text(tr(R.string.edit)) }, { close(); nav.go(Route.edit(p.id)) })
+                        DropdownMenuItem({ Text(tr(R.string.test_connection)) }, { close(); testing = p })
+                        if (p.wol.mac.isNotBlank()) DropdownMenuItem({ Text(tr(R.string.wake)) }, {
                             close()
                             scope.launch {
                                 val r = withContext(Dispatchers.IO) { runCatching { WakeOnLan.send(p.wol.mac, p.wol.broadcast, p.wol.port) } }
-                                say(r.fold({ "Az ébresztőcsomag elment: ${p.title}" }, { "Az ébresztőcsomag nem ment el: ${it.message}" }))
+                                say(r.fold({ tr(R.string.wake_sent, p.title) }, { tr(R.string.wake_failed, it.message) }))
                             }
                         })
-                        DropdownMenuItem({ Text("Másolat készítése") }, {
+                        DropdownMenuItem({ Text(tr(R.string.duplicate)) }, {
                             close()
-                            val copy = p.copy(id = UUID.randomUUID().toString(), name = "${p.title} (másolat)", lastUsed = 0)
+                            val copy = p.copy(id = UUID.randomUUID().toString(), name = tr(R.string.copy_name, p.title), lastUsed = 0)
                             app.profiles.save(copy)
-                            say("A másolat elkészült, a jelszót újra meg kell adni benne.")
+                            say(tr(R.string.duplicate_done))
                         })
-                        if (live[p.id]?.active == true) DropdownMenuItem({ Text("Bontás") }, { close(); live[p.id]?.stop() })
-                        DropdownMenuItem({ Text("Törlés", color = MaterialTheme.colorScheme.error) }, { close(); deleting = p })
+                        if (live[p.id]?.active == true) DropdownMenuItem({ Text(tr(R.string.disconnect)) }, { close(); live[p.id]?.stop() })
+                        DropdownMenuItem({ Text(tr(R.string.delete), color = MaterialTheme.colorScheme.error) }, { close(); deleting = p })
                     }
                 }
             }
@@ -131,10 +133,10 @@ fun ConnectionList(nav: Nav, snack: SnackbarHostState, say: (String) -> Unit) {
     deleting?.let { p ->
         AlertDialog(
             onDismissRequest = { deleting = null },
-            title = { Text("Törlöd ezt a kapcsolatot?") },
-            text = { Text("${p.title} (${p.address}) és a hozzá mentett jelszó törlődik a telefonról. A távoli gépen semmi nem változik.") },
-            confirmButton = { TextButton({ live[p.id]?.stop(); app.secrets.deleteAll(p.id); app.profiles.delete(p.id); deleting = null }) { Text("Törlés", color = MaterialTheme.colorScheme.error) } },
-            dismissButton = { TextButton({ deleting = null }) { Text("Mégse") } },
+            title = { Text(tr(R.string.delete_connection_title)) },
+            text = { Text(tr(R.string.delete_connection_text, p.title, p.address)) },
+            confirmButton = { TextButton({ live[p.id]?.stop(); app.secrets.deleteAll(p.id); app.profiles.delete(p.id); deleting = null }) { Text(tr(R.string.delete), color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton({ deleting = null }) { Text(tr(R.string.cancel)) } },
         )
     }
 }
@@ -144,9 +146,9 @@ private fun ConnectionRow(p: Profile, session: RemoteSession?, onOpen: () -> Uni
     var open by remember { mutableStateOf(false) }
     val state = session?.state?.collectAsStateWithLifecycle()?.value
     val status = when (state) {
-        is SessionState.Connected -> "Nyitva, koppints a visszatéréshez"
-        is SessionState.Connecting -> "Kapcsolódik…"
-        is SessionState.Reconnecting -> "Újracsatlakozik…"
+        is SessionState.Connected -> tr(R.string.status_open)
+        is SessionState.Connecting -> tr(R.string.status_connecting)
+        is SessionState.Reconnecting -> tr(R.string.status_reconnecting)
         else -> null
     }
     Surface(shape = RoundedCornerShape(16.dp), color = if (status != null) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceContainerLow) {
@@ -157,7 +159,7 @@ private fun ConnectionRow(p: Profile, session: RemoteSession?, onOpen: () -> Uni
                 Text(status ?: listOfNotNull(p.protocol.label, p.user.ifBlank { null }, p.address).joinToString("  ·  "), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Box {
-                IconButton({ open = true }) { Icon(Icons.Default.MoreVert, "Műveletek: ${p.title}") }
+                IconButton({ open = true }) { Icon(Icons.Default.MoreVert, tr(R.string.actions_for_profile, p.title)) }
                 DropdownMenu(open, { open = false }) { menu { open = false } }
             }
         }
@@ -170,19 +172,19 @@ fun ProbeDialog(p: Profile, onClose: () -> Unit) {
     LaunchedEffect(p) { result = withContext(Dispatchers.IO) { Probe.run(p.protocol, p.host, p.port) } }
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text("Kapcsolat tesztelése") },
+        title = { Text(tr(R.string.test_connection)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
                 val r = result
-                if (r == null) Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) { CircularProgressIndicator(Modifier.size(24.dp)); Text("Próba: ${p.address}") }
+                if (r == null) Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) { CircularProgressIndicator(Modifier.size(24.dp)); Text(tr(R.string.probe_running, p.address)) }
                 else {
                     Text(r.summary, color = if (r.ok) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error)
                     r.details.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
-                    if (r.ok) Text("Válaszidő: ${r.millis} ms. A próba a felhasználónevet és a jelszót nem ellenőrzi.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (p.sshTunnelId != null) Text("A próba közvetlenül kapcsolódik, az SSH-alagutat nem használja.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (r.ok) Text(tr(R.string.probe_time, r.millis), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (p.sshTunnelId != null) Text(tr(R.string.probe_no_tunnel), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         },
-        confirmButton = { TextButton(onClose) { Text("Bezárás") } },
+        confirmButton = { TextButton(onClose) { Text(tr(R.string.close)) } },
     )
 }

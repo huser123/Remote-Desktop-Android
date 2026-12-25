@@ -9,6 +9,8 @@ import android.print.PrintAttributes
 import android.print.PrintDocumentAdapter
 import android.print.PrintDocumentInfo
 import android.print.PrintManager
+import hu.tavasztal.R
+import hu.tavasztal.tr
 import java.io.File
 
 /** A távoli gépről érkezett kész PDF átadása az Android nyomtatási párbeszédablakának (ott PDF-be is menthető). */
@@ -31,7 +33,7 @@ class PdfPrint(private val pdf: File, private val title: String) : PrintDocument
 
     companion object {
         fun show(a: Activity, pdf: File, from: String) {
-            val title = "$from – nyomtatás"
+            val title = tr(R.string.print_title, from)
             a.getSystemService(PrintManager::class.java).print(title, PdfPrint(pdf, "$title.pdf"), null)
         }
     }

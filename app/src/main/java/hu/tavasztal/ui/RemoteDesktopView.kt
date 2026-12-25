@@ -23,6 +23,7 @@ import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.ViewCompat
+import hu.tavasztal.R
 import hu.tavasztal.data.TouchMode
 import hu.tavasztal.input.GestureInterpreter
 import hu.tavasztal.input.GestureSink
@@ -33,6 +34,7 @@ import hu.tavasztal.input.RemoteKey
 import hu.tavasztal.input.Viewport
 import hu.tavasztal.session.CursorShape
 import hu.tavasztal.session.RemoteSession
+import hu.tavasztal.tr
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
@@ -79,7 +81,7 @@ class RemoteDesktopView(context: Context) : View(context), GestureSink {
         isFocusableInTouchMode = true
         defaultFocusHighlightEnabled = false // különben fehér fátyol kerülne a távoli képre
         setBackgroundColor(Color.BLACK)
-        contentDescription = "Távoli asztal"
+        contentDescription = tr(R.string.remote_desktop)
         importantForAutofill = IMPORTANT_FOR_AUTOFILL_NO
     }
 
@@ -265,17 +267,26 @@ class RemoteDesktopView(context: Context) : View(context), GestureSink {
 
     private val textKeys = mutableSetOf<Int>()
 
+    /** A hardveres billentyűzeten lenyomva tartott, valódi billentyűként elküldött gombok. */
+    private val held = linkedSetOf<RemoteKey>()
+
+    private fun hardware(key: RemoteKey, down: Boolean) {
+        if (down && held.isEmpty()) keyboard?.settle()
+        if (down) held += key else held -= key
+        session?.key(key, down)
+    }
+
     /** Hardveres billentyűzet és az IME által küldött billentyűk. false: a rendszeré (hangerő, vissza). */
     fun handleKey(e: KeyEvent): Boolean {
         val k = keyboard ?: return false
-        val s = session ?: return false
+        if (session == null) return false
         if (e.isSystem && e.keyCode != KeyEvent.KEYCODE_MENU) return false
         if (e.action == KeyEvent.ACTION_MULTIPLE) return false
         val down = e.action == KeyEvent.ACTION_DOWN
         val key = RemoteKey.fromAndroid(e.keyCode)
         // A Shift és az AltGr a karakterben már benne van; a többi módosító valódi billentyűként megy.
         if (key == RemoteKey.SHIFT || key == RemoteKey.ALT_GR) return true
-        if (key != null && key.isModifier) { if (e.repeatCount == 0) s.key(key, down); return true }
+        if (key != null && key.isModifier) { if (e.repeatCount == 0) hardware(key, down); return true }
 
         val combo = e.isCtrlPressed || e.isMetaPressed || e.metaState and KeyEvent.META_ALT_LEFT_ON != 0
         val ch = e.unicodeChar
@@ -289,9 +300,10 @@ class RemoteDesktopView(context: Context) : View(context), GestureSink {
             if (down) k.press(key)
             return true
         }
-        if (e.isShiftPressed && down) s.key(RemoteKey.SHIFT, true)
-        s.key(key, down)
-        if (e.isShiftPressed && down) s.key(RemoteKey.SHIFT, false)
+        val shift = e.isShiftPressed && down
+        if (shift) hardware(RemoteKey.SHIFT, true)
+        hardware(key, down)
+        if (shift) hardware(RemoteKey.SHIFT, false)
         return true
     }
 
@@ -304,7 +316,13 @@ class RemoteDesktopView(context: Context) : View(context), GestureSink {
         invalidate()
     }
 
-    fun release() { gestures.cancel(); if (buttons != 0) { buttons = 0; sendPointer() } }
+    /** Fókuszvesztéskor: a lenyomva tartott gombok felengedése már nem érkezik meg hozzánk, így a távoli gépen beragadnának. */
+    fun release() {
+        gestures.cancel()
+        if (buttons != 0) { buttons = 0; sendPointer() }
+        held.toList().asReversed().forEach { session?.key(it, false) }
+        held.clear()
+    }
 
     private companion object { const val STEP = 30 }
 }

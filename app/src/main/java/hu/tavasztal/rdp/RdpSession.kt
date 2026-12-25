@@ -7,6 +7,7 @@ import android.os.Environment
 import android.system.Os
 import android.util.Log
 import com.freerdp.freerdpcore.services.LibFreeRDP
+import hu.tavasztal.R
 import hu.tavasztal.data.DriveMode
 import hu.tavasztal.data.Profile
 import hu.tavasztal.data.SecretStore.Kind
@@ -24,6 +25,7 @@ import hu.tavasztal.session.SessionServices
 import hu.tavasztal.session.SessionState
 import hu.tavasztal.ssh.SshConnector
 import hu.tavasztal.ssh.SshTunnel
+import hu.tavasztal.tr
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
@@ -57,7 +59,7 @@ class RdpSession(profile: Profile, services: SessionServices) : RemoteSession(pr
         declined = null
         reconnects = 0
         prompter.reopen()
-        stateFlow.value = SessionState.Connecting("Kapcsolódás: ${profile.address}")
+        stateFlow.value = SessionState.Connecting(tr(R.string.connecting_to, profile.address))
         control.execute {
             try { launch(retry = false) } catch (e: SshConnector.Cancelled) { finish(null) } catch (e: IOException) { finish(e.message) }
         }
@@ -68,10 +70,10 @@ class RdpSession(profile: Profile, services: SessionServices) : RemoteSession(pr
         login = l
         val via = services.profiles[profile.sshTunnelId]
         if (profile.sshTunnelId != null && tunnel?.alive != true) {
-            if (via == null) return finish("Az alagúthoz beállított SSH-kapcsolat már nem létezik.")
-            stateFlow.value = SessionState.Connecting("SSH-alagút: ${via.title}")
+            if (via == null) return finish(tr(R.string.tunnel_missing))
+            stateFlow.value = SessionState.Connecting(tr(R.string.tunnel_to, via.title))
             tunnel = SshTunnel.open(services.ssh, via, profile.host, profile.port, prompter)
-            stateFlow.value = SessionState.Connecting("Kapcsolódás: ${profile.address}")
+            stateFlow.value = SessionState.Connecting(tr(R.string.connecting_to, profile.address))
         }
         if (stopping) return finish(null)
 
@@ -84,7 +86,7 @@ class RdpSession(profile: Profile, services: SessionServices) : RemoteSession(pr
         }
 
         val id = LibFreeRDP.create(ctx, this)
-        if (id == 0L) return finish("Az RDP-könyvtár nem indult el.")
+        if (id == 0L) return finish(tr(R.string.rdp_lib_failed))
         gatewayPassword = services.secrets.get(profile.id, Kind.GATEWAY_PASSWORD)
         val args = RdpArgs.build(
             profile, l, size, clientName(), drivePath(), gatewayPassword,
@@ -93,14 +95,14 @@ class RdpSession(profile: Profile, services: SessionServices) : RemoteSession(pr
         )
         if (!LibFreeRDP.parse(id, args.toTypedArray())) {
             LibFreeRDP.free(id)
-            return finish("A kapcsolat beállításai érvénytelenek.")
+            return finish(tr(R.string.rdp_bad_settings))
         }
         val n = profile.display.monitors.coerceIn(1, 4)
         if (n > 1 && !RdpExt.setMonitors(id, n, size.width, size.height)) Log.w(TAG, "A több monitor beállítása nem sikerült")
         synchronized(lock) { inst = id; lastButtons = 0; lastX = -1; lastY = -1 }
         if (stopping || !LibFreeRDP.connect(id)) {
             release()
-            finish(if (stopping) null else "Az RDP-kapcsolat nem indítható.")
+            finish(if (stopping) null else tr(R.string.rdp_cannot_start))
         }
     }
 
@@ -109,7 +111,7 @@ class RdpSession(profile: Profile, services: SessionServices) : RemoteSession(pr
         val saved = services.secrets.get(profile.id, Kind.PASSWORD)
         if (!retry && saved != null && user.isNotEmpty()) return RdpArgs.Login(user, saved, domain)
         val prev = login
-        val a = prompter.credentials("Belépés: ${profile.title}", true, prev?.user ?: user, prev?.domain ?: domain, retry) ?: return null
+        val a = prompter.credentials(tr(R.string.sign_in_to, profile.title), true, prev?.user ?: user, prev?.domain ?: domain, retry) ?: return null
         if (a.remember) services.secrets.put(profile.id, Kind.PASSWORD, a.password)
         val (u, d) = RdpArgs.splitUser(a.user, a.domain)
         return RdpArgs.Login(u, a.password, d)
@@ -123,7 +125,7 @@ class RdpSession(profile: Profile, services: SessionServices) : RemoteSession(pr
         DriveMode.APP_FOLDER -> SharedFolder.dir(services.context).path
         DriveMode.ALL_STORAGE ->
             if (Build.VERSION.SDK_INT >= 30 && Environment.isExternalStorageManager() || Build.VERSION.SDK_INT < 30) Environment.getExternalStorageDirectory().path
-            else SharedFolder.dir(services.context).path.also { eventFlow.tryEmit(SessionEvent.Message("Nincs engedély a teljes tárhelyhez, ezért csak a megosztott mappa látszik.")) }
+            else SharedFolder.dir(services.context).path.also { eventFlow.tryEmit(SessionEvent.Message(tr(R.string.storage_denied))) }
     }
 
     override fun stop() {
@@ -155,10 +157,10 @@ class RdpSession(profile: Profile, services: SessionServices) : RemoteSession(pr
     private fun describe() {
         val (sec, codec, res) = (live("") { RdpExt.describe(it) }.split('|') + listOf("", "", "")).take(3)
         infoFlow.value = listOf(
-            "Protokoll" to "RDP (FreeRDP ${LibFreeRDP.version()})",
-            "Védelem" to when (sec) { "NLA", "NLA-EX" -> "NLA + TLS"; "TLS" -> "TLS"; else -> "régi RDP-titkosítás (gyenge)" } + if (tunnel != null) " + SSH-alagút" else "",
-            "Képátvitel" to codec,
-            "Felbontás" to res.replace("x", " × ").replace("@", ", ") + " bit",
+            tr(R.string.info_protocol) to "RDP (FreeRDP ${LibFreeRDP.version()})",
+            tr(R.string.info_protection) to when (sec) { "NLA", "NLA-EX" -> "NLA + TLS"; "TLS" -> "TLS"; else -> tr(R.string.rdp_old_security) }.let { if (tunnel != null) tr(R.string.with_tunnel, it) else it },
+            tr(R.string.info_picture) to codec,
+            tr(R.string.resolution) to res.replace("x", " × ").replace("@", ", ") + " bit",
         )
     }
 
@@ -173,10 +175,10 @@ class RdpSession(profile: Profile, services: SessionServices) : RemoteSession(pr
                 declined != null -> finish(declined?.ifEmpty { null })
                 RdpErrors.isCancelled(code) -> finish(null)
                 RdpErrors.isBadLogin(code) && !wasConnected -> try {
-                    stateFlow.value = SessionState.Connecting("Kapcsolódás: ${profile.address}")
+                    stateFlow.value = SessionState.Connecting(tr(R.string.connecting_to, profile.address))
                     launch(retry = true)
                 } catch (e: IOException) { finish(e.message) }
-                else -> finish(RdpErrors.message(code, text) ?: if (clean || wasConnected) "A távoli munkamenet befejeződött." else "A kapcsolat nem jött létre.")
+                else -> finish(RdpErrors.message(code, text) ?: if (clean || wasConnected) tr(R.string.session_ended) else tr(R.string.not_connected))
             }
         }
     }
@@ -205,7 +207,7 @@ class RdpSession(profile: Profile, services: SessionServices) : RemoteSession(pr
     }
 
     override fun onAuthenticate(gateway: Boolean, user: StringBuilder, domain: StringBuilder, password: StringBuilder): Boolean {
-        val title = if (gateway) "Belépés az átjáróra: ${profile.rdp.gatewayHost}" else "Belépés: ${profile.title}"
+        val title = if (gateway) tr(R.string.sign_in_gateway, profile.rdp.gatewayHost) else tr(R.string.sign_in_to, profile.title)
         val a = prompter.credentials(title, true, user.toString(), domain.toString()) ?: run { decline(""); return false }
         if (a.remember) services.secrets.put(profile.id, if (gateway) Kind.GATEWAY_PASSWORD else Kind.PASSWORD, a.password)
         val (u, d) = RdpArgs.splitUser(a.user, a.domain)
@@ -218,8 +220,8 @@ class RdpSession(profile: Profile, services: SessionServices) : RemoteSession(pr
     /** 0: elutasítva, 2: elfogadva erre a kapcsolatra. (Az állandó bizalmat a saját TrustStore tartja nyilván.) */
     override fun onCertificate(host: String?, port: Long, commonName: String?, subject: String?, issuer: String?, fingerprint: String?, flags: Long): Int {
         if (fingerprint.isNullOrEmpty()) return 0
-        val details = listOfNotNull(commonName?.ifBlank { null }?.let { "Név: $it" }).toMutableList()
-        if (!issuer.isNullOrEmpty()) details += "Kiállító: ${if (issuer == subject) "önaláírt" else issuer}"
+        val details = listOfNotNull(commonName?.ifBlank { null }?.let { tr(R.string.cert_name, it) }).toMutableList()
+        if (!issuer.isNullOrEmpty()) details += tr(R.string.cert_issuer, if (issuer == subject) tr(R.string.cert_self_signed) else issuer)
         val fp = if (flags and LibFreeRDP.CERT_FLAG_FP_IS_PEM != 0L) {
             val cert = runCatching {
                 CertificateFactory.getInstance("X.509").generateCertificate(ByteArrayInputStream(fingerprint.toByteArray())) as X509Certificate
@@ -229,8 +231,8 @@ class RdpSession(profile: Profile, services: SessionServices) : RemoteSession(pr
         } else fingerprint.uppercase()
         val gateway = profile.rdp.gatewayHost.isNotBlank() && host == profile.rdp.gatewayHost.trim()
         val address = if (gateway) "$host:$port" else profile.address
-        val ok = prompter.verify("rdp", if (gateway) "átjáró-tanúsítvány" else "tanúsítvány", address, TrustStore.Entry(fp, subject.orEmpty()), details)
-        if (!ok) decline("A tanúsítványt nem fogadtad el, a kapcsolat megszakítva.")
+        val ok = prompter.verify("rdp", if (gateway) tr(R.string.what_gateway_cert) else tr(R.string.what_cert), address, TrustStore.Entry(fp, subject.orEmpty()), details)
+        if (!ok) decline(tr(R.string.cert_declined))
         return if (ok) 2 else 0
     }
 

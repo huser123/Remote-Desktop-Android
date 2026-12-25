@@ -1,5 +1,7 @@
 package hu.tavasztal.session
 
+import hu.tavasztal.Language
+import hu.tavasztal.TestTexts
 import hu.tavasztal.data.TrustStore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -14,6 +16,8 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 
 class PrompterTest {
+    init { TestTexts.use(Language.HUNGARIAN) }
+
     @get:Rule val tmp = TemporaryFolder()
     private val trust by lazy { TrustStore(File(tmp.root, "t.json")) }
     private val p by lazy { Prompter(trust) }

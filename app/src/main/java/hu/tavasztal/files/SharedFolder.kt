@@ -4,6 +4,8 @@ import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
+import hu.tavasztal.R
+import hu.tavasztal.tr
 import java.io.File
 import java.io.IOException
 
@@ -16,7 +18,7 @@ object SharedFolder {
         val n = runCatching {
             resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
         }.getOrNull()
-        return safeName(n ?: uri.lastPathSegment ?: "fájl")
+        return safeName(n ?: uri.lastPathSegment ?: tr(R.string.file_default))
     }
 
     fun size(resolver: ContentResolver, uri: Uri): Long = runCatching {
@@ -27,7 +29,7 @@ object SharedFolder {
     fun safeName(raw: String): String {
         val base = raw.substringAfterLast('/').substringAfterLast('\\')
         val clean = base.map { if (it.code < 32 || it in "<>:\"|?*") '_' else it }.joinToString("").trim().trimEnd('.')
-        return clean.take(150).ifBlank { "fájl" }.let { if (it == "." || it == "..") "fájl" else it }
+        return clean.take(150).ifBlank { tr(R.string.file_default) }.let { if (it == "." || it == "..") tr(R.string.file_default) else it }
     }
 
     /** "kép.png" → "kép (2).png", ha már van ilyen. */
@@ -44,8 +46,8 @@ object SharedFolder {
         val target = freeName(dir(context), displayName(context.contentResolver, uri))
         val part = File(target.path + ".resz")
         try {
-            (context.contentResolver.openInputStream(uri) ?: throw IOException("A fájl nem nyitható meg.")).use { i -> part.outputStream().use { i.copyTo(it, 1 shl 16) } }
-            if (!part.renameTo(target)) throw IOException("A fájl nem menthető.")
+            (context.contentResolver.openInputStream(uri) ?: throw IOException(tr(R.string.file_cannot_open))).use { i -> part.outputStream().use { i.copyTo(it, 1 shl 16) } }
+            if (!part.renameTo(target)) throw IOException(tr(R.string.file_not_saved))
         } finally { part.delete() }
         return target
     }

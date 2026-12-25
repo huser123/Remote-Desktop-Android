@@ -1,6 +1,8 @@
 package hu.tavasztal.net
 
+import hu.tavasztal.R
 import hu.tavasztal.data.Protocol
+import hu.tavasztal.tr
 import java.io.DataInputStream
 import java.io.EOFException
 import java.io.IOException
@@ -32,17 +34,17 @@ object Probe {
                 return r.copy(millis = ms)
             }
         } catch (e: UnknownHostException) {
-            return Result(false, "A gépnév nem oldható fel: $host")
+            return Result(false, tr(R.string.probe_unknown_host, host))
         } catch (e: ConnectException) {
-            return Result(false, "A gép elutasította a kapcsolatot a(z) $port porton. Fut ott a kiszolgáló?")
+            return Result(false, tr(R.string.probe_refused, port))
         } catch (e: SocketTimeoutException) {
-            return Result(false, "Nincs válasz. A gép kikapcsolva, más hálózaton van, vagy tűzfal zárja a $port portot.")
+            return Result(false, tr(R.string.probe_timeout, port))
         } catch (e: NoRouteToHostException) {
-            return Result(false, "A gép ezen a hálózaton nem érhető el.")
+            return Result(false, tr(R.string.probe_no_route))
         } catch (e: EOFException) {
-            return Result(false, "A port nyitva van, de a kiszolgáló azonnal bontotta a kapcsolatot.")
+            return Result(false, tr(R.string.probe_closed))
         } catch (e: IOException) {
-            return Result(false, "Hálózati hiba: ${e.message}")
+            return Result(false, tr(R.string.probe_network, e.message))
         }
     }
 
@@ -51,9 +53,9 @@ object Probe {
         s.getOutputStream().write(rdpRequest(PROTOCOL_SSL or PROTOCOL_HYBRID))
         val inp = DataInputStream(s.getInputStream())
         val head = ByteArray(4).also(inp::readFully)
-        if (head[0].toInt() != 3) return Result(false, "A porton nem RDP-kiszolgáló válaszol.")
+        if (head[0].toInt() != 3) return Result(false, tr(R.string.probe_not_rdp))
         val len = ((head[2].toInt() and 0xFF) shl 8) or (head[3].toInt() and 0xFF)
-        if (len !in 11..512) return Result(false, "Értelmezhetetlen RDP-válasz.")
+        if (len !in 11..512) return Result(false, tr(R.string.probe_rdp_garbled))
         return parseRdpReply(ByteArray(len - 4).also(inp::readFully))
     }
 
@@ -64,33 +66,33 @@ object Probe {
 
     /** @param x a TPKT-fejléc utáni rész */
     internal fun parseRdpReply(x: ByteArray): Result {
-        if (x.size < 7 || (x[1].toInt() and 0xF0) != 0xD0) return Result(false, "A porton nem RDP-kiszolgáló válaszol.")
-        if (x.size < 15) return Result(true, "RDP-kiszolgáló válaszol.", listOf("Csak a régi RDP-titkosítást ismeri (TLS nélkül)."))
+        if (x.size < 7 || (x[1].toInt() and 0xF0) != 0xD0) return Result(false, tr(R.string.probe_not_rdp))
+        if (x.size < 15) return Result(true, tr(R.string.probe_rdp_ok), listOf(tr(R.string.probe_rdp_old_only)))
         val value = (0..3).fold(0) { a, i -> a or ((x[11 + i].toInt() and 0xFF) shl (8 * i)) }
         return when (x[7].toInt()) {
             2 -> Result(
-                true, "RDP-kiszolgáló válaszol.",
+                true, tr(R.string.probe_rdp_ok),
                 listOf(
                     when {
-                        value and PROTOCOL_HYBRID_EX != 0 || value and PROTOCOL_HYBRID != 0 -> "Hitelesítés: NLA (CredSSP) TLS felett – ajánlott."
-                        value and PROTOCOL_SSL != 0 -> "Védelem: TLS (NLA nélkül)."
-                        else -> "Csak a régi RDP-titkosítást ajánlja."
+                        value and PROTOCOL_HYBRID_EX != 0 || value and PROTOCOL_HYBRID != 0 -> tr(R.string.probe_rdp_nla)
+                        value and PROTOCOL_SSL != 0 -> tr(R.string.probe_rdp_tls)
+                        else -> tr(R.string.probe_rdp_old_offer)
                     },
                 ),
             )
             3 -> Result(
-                true, "RDP-kiszolgáló válaszol, de elutasította a kért védelmet.",
+                true, tr(R.string.probe_rdp_declined),
                 listOf(
                     when (value) {
-                        1 -> "A kiszolgáló TLS-t követel."
-                        2 -> "A kiszolgáló a TLS-t nem engedi (régi RDP-mód)."
-                        3 -> "A kiszolgálónak nincs tanúsítványa."
-                        5 -> "A kiszolgáló NLA-t követel."
-                        else -> "Hibakód: $value"
+                        1 -> tr(R.string.probe_rdp_needs_tls)
+                        2 -> tr(R.string.probe_rdp_no_tls)
+                        3 -> tr(R.string.probe_rdp_no_cert)
+                        5 -> tr(R.string.probe_rdp_needs_nla)
+                        else -> tr(R.string.probe_code, value)
                     },
                 ),
             )
-            else -> Result(true, "RDP-kiszolgáló válaszol.")
+            else -> Result(true, tr(R.string.probe_rdp_ok))
         }
     }
 
@@ -98,30 +100,30 @@ object Probe {
         val inp = DataInputStream(s.getInputStream())
         val banner = String(ByteArray(12).also(inp::readFully), Charsets.ISO_8859_1)
         val m = Regex("""RFB (\d{3})\.(\d{3})\n""").matchEntire(banner)
-            ?: return Result(false, "A porton nem VNC-kiszolgáló válaszol.")
+            ?: return Result(false, tr(R.string.probe_not_vnc))
         val minor = m.groupValues[2].toInt()
         val version = "${m.groupValues[1].toInt()}.$minor"
-        if (minor < 7) return Result(true, "VNC-kiszolgáló válaszol (RFB $version).", listOf("Régi protokollváltozat, titkosítás nélkül."))
+        if (minor < 7) return Result(true, tr(R.string.probe_vnc_ok, version), listOf(tr(R.string.probe_vnc_old)))
         s.getOutputStream().write("RFB 003.008\n".toByteArray())
         val n = inp.readUnsignedByte()
         if (n == 0) {
             val reason = ByteArray(inp.readInt().coerceIn(0, 512)).also(inp::readFully)
-            return Result(false, "A VNC-kiszolgáló elutasította a kapcsolatot: ${String(reason)}")
+            return Result(false, tr(R.string.probe_vnc_refused, String(reason)))
         }
-        return Result(true, "VNC-kiszolgáló válaszol (RFB $version).", describeVnc(ByteArray(n).also(inp::readFully).map { it.toInt() and 0xFF }))
+        return Result(true, tr(R.string.probe_vnc_ok, version), describeVnc(ByteArray(n).also(inp::readFully).map { it.toInt() and 0xFF }))
     }
 
     internal fun describeVnc(types: List<Int>): List<String> {
         val names = types.map {
             when (it) {
-                1 -> "nincs hitelesítés"; 2 -> "VNC-jelszó"; 5, 6, 129, 130 -> "RSA-AES"; 16 -> "Tight"; 18 -> "TLS"
-                19 -> "VeNCrypt (TLS)"; 30 -> "Apple (ARD)"; 113, 117 -> "MS-Logon"; else -> "$it. típus"
+                1 -> tr(R.string.vnc_auth_none); 2 -> tr(R.string.vnc_auth_password); 5, 6, 129, 130 -> "RSA-AES"; 16 -> "Tight"; 18 -> "TLS"
+                19 -> "VeNCrypt (TLS)"; 30 -> "Apple (ARD)"; 113, 117 -> "MS-Logon"; else -> tr(R.string.vnc_auth_type, it)
             }
         }.distinct()
         val secure = types.any { it in setOf(18, 19) }
         return listOf(
-            "Hitelesítés: " + names.joinToString(", "),
-            if (secure) "Titkosított kapcsolat elérhető." else "Figyelem: a kiszolgáló nem kínál titkosítást. Használd SSH-alagúton vagy VPN-en át.",
+            tr(R.string.vnc_auth, names.joinToString(", ")),
+            if (secure) tr(R.string.probe_vnc_secure) else tr(R.string.probe_vnc_insecure),
         )
     }
 
@@ -134,10 +136,10 @@ object Probe {
             sb.append(c.toChar())
             if (c == '\n'.code) {
                 val line = sb.lines().dropLast(1).last().trim()
-                if (line.startsWith("SSH-")) return Result(true, "SSH-kiszolgáló válaszol.", listOf(line))
+                if (line.startsWith("SSH-")) return Result(true, tr(R.string.probe_ssh_ok), listOf(line))
             }
         }
-        return Result(false, "A porton nem SSH-kiszolgáló válaszol.")
+        return Result(false, tr(R.string.probe_not_ssh))
     }
 
     private const val PROTOCOL_SSL = 1

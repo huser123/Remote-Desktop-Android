@@ -1,5 +1,7 @@
 package hu.tavasztal.net
 
+import hu.tavasztal.Language
+import hu.tavasztal.TestTexts
 import hu.tavasztal.data.Protocol
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -15,6 +17,8 @@ import java.net.Socket
 import kotlin.concurrent.thread
 
 class NetTest {
+    init { TestTexts.use(Language.HUNGARIAN) }
+
     /** Egyetlen kapcsolatot kiszolgáló próbaszerver. */
     private fun probe(p: Protocol, serve: (Socket) -> Unit): Probe.Result = ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { ss ->
         val t = thread { runCatching { ss.accept().use(serve) } }

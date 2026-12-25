@@ -78,6 +78,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import hu.tavasztal.App
+import hu.tavasztal.R
 import hu.tavasztal.data.Protocol
 import hu.tavasztal.data.TouchMode
 import hu.tavasztal.input.KeyboardController
@@ -87,8 +88,9 @@ import hu.tavasztal.session.ClipboardBridge
 import hu.tavasztal.session.DisplaySize
 import hu.tavasztal.session.RemoteSession
 import hu.tavasztal.session.SessionState
-import kotlinx.coroutines.delay
+import hu.tavasztal.tr
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -161,11 +163,11 @@ fun SessionScreen(s: RemoteSession, view: RemoteDesktopView, activity: Activity)
         )
         when (val st = state) {
             SessionState.Idle, SessionState.Connected -> Unit
-            is SessionState.Connecting -> Status(s.profile.title, st.step, busy = true) { OutlinedButton({ s.stop() }) { Text("Mégse") } }
-            is SessionState.Reconnecting -> Status("Megszakadt a kapcsolat", "Újracsatlakozás… (${st.attempt}. próba)", busy = true) { OutlinedButton({ s.stop() }) { Text("Bontás") } }
-            is SessionState.Ended -> if (st.message != null) Status("A kapcsolat véget ért", st.message, busy = false) {
-                OutlinedButton({ app.sessions.forget(s.profile.id); activity.finish() }) { Text("Bezárás") }
-                Button({ app.sessions.start(s, displaySize()) }) { Text("Újracsatlakozás") }
+            is SessionState.Connecting -> Status(s.profile.title, st.step, busy = true) { OutlinedButton({ s.stop() }) { Text(tr(R.string.cancel)) } }
+            is SessionState.Reconnecting -> Status(tr(R.string.connection_lost_title), tr(R.string.reconnecting_attempt, st.attempt), busy = true) { OutlinedButton({ s.stop() }) { Text(tr(R.string.disconnect)) } }
+            is SessionState.Ended -> if (st.message != null) Status(tr(R.string.connection_ended), st.message, busy = false) {
+                OutlinedButton({ app.sessions.forget(s.profile.id); activity.finish() }) { Text(tr(R.string.close)) }
+                Button({ app.sessions.start(s, displaySize()) }) { Text(tr(R.string.reconnect)) }
             }
         }
     }
@@ -173,10 +175,10 @@ fun SessionScreen(s: RemoteSession, view: RemoteDesktopView, activity: Activity)
     PromptDialog(s.prompter)
     if (leaving) AlertDialog(
         onDismissRequest = { leaving = false },
-        title = { Text("Kilépés: ${s.profile.title}") },
-        text = { Text("Bonthatod a kapcsolatot, vagy a háttérben nyitva hagyhatod, és az értesítésből visszatérhetsz.") },
-        confirmButton = { TextButton({ leaving = false; if (s.active) s.stop() else { app.sessions.forget(s.profile.id); activity.finish() } }) { Text("Bontás") } },
-        dismissButton = { TextButton({ leaving = false; activity.finish() }) { Text("Háttérben hagyom") } },
+        title = { Text(tr(R.string.leave_title, s.profile.title)) },
+        text = { Text(tr(R.string.leave_text)) },
+        confirmButton = { TextButton({ leaving = false; if (s.active) s.stop() else { app.sessions.forget(s.profile.id); activity.finish() } }) { Text(tr(R.string.disconnect)) } },
+        dismissButton = { TextButton({ leaving = false; activity.finish() }) { Text(tr(R.string.leave_background)) } },
     )
     if (showInfo) {
         val info by s.info.collectAsStateWithLifecycle()
@@ -185,7 +187,7 @@ fun SessionScreen(s: RemoteSession, view: RemoteDesktopView, activity: Activity)
             title = { Text(s.profile.title) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) {
-                    (listOf("Cím" to s.profile.address, "Protokoll" to s.profile.protocol.label) + info).forEach { (k, v) ->
+                    (listOf(tr(R.string.info_address) to s.profile.address, tr(R.string.info_protocol) to s.profile.protocol.label) + info).forEach { (k, v) ->
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text(k, Modifier.widthIn(min = 110.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(v, Modifier.weight(1f))
@@ -193,7 +195,7 @@ fun SessionScreen(s: RemoteSession, view: RemoteDesktopView, activity: Activity)
                     }
                 }
             },
-            confirmButton = { TextButton({ showInfo = false }) { Text("Rendben") } },
+            confirmButton = { TextButton({ showInfo = false }) { Text(tr(R.string.ok)) } },
         )
     }
 }
@@ -227,24 +229,24 @@ private fun BoxScope.Toolbar(
         AnimatedVisibility(open) {
             Surface(color = back, contentColor = MaterialTheme.colorScheme.onSurface, shape = RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp)) {
                 Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Tool(Icons.Default.Keyboard, "Billentyűzet", onKeyboard)
-                    Tool(Icons.Default.KeyboardCommandKey, "Speciális billentyűk", onKeys)
-                    Tool(if (touchMode == TouchMode.TRACKPAD) Icons.Default.Mouse else Icons.Default.TouchApp, if (touchMode == TouchMode.TRACKPAD) "Trackpad mód; váltás közvetlenre" else "Közvetlen mód; váltás trackpadre", onTouchMode)
-                    Tool(Icons.Default.FitScreen, "Teljes kép vagy nagyítás", onFit)
+                    Tool(Icons.Default.Keyboard, tr(R.string.tool_keyboard), onKeyboard)
+                    Tool(Icons.Default.KeyboardCommandKey, tr(R.string.tool_keys), onKeys)
+                    Tool(if (touchMode == TouchMode.TRACKPAD) Icons.Default.Mouse else Icons.Default.TouchApp, if (touchMode == TouchMode.TRACKPAD) tr(R.string.tool_trackpad) else tr(R.string.tool_direct), onTouchMode)
+                    Tool(Icons.Default.FitScreen, tr(R.string.tool_fit), onFit)
                     if (monitors > 1) Box {
                         var list by remember { mutableStateOf(false) }
-                        Tool(Icons.Default.Monitor, "Monitorok") { list = true }
+                        Tool(Icons.Default.Monitor, tr(R.string.tool_monitors)) { list = true }
                         DropdownMenu(list, { list = false }) {
-                            DropdownMenuItem({ Text("Mind") }, { list = false; onAll() })
-                            repeat(monitors) { i -> DropdownMenuItem({ Text("${i + 1}. monitor") }, { list = false; onMonitor(i) }) }
+                            DropdownMenuItem({ Text(tr(R.string.monitors_all)) }, { list = false; onAll() })
+                            repeat(monitors) { i -> DropdownMenuItem({ Text(tr(R.string.monitor_n, i + 1)) }, { list = false; onMonitor(i) }) }
                         }
                     }
                     Box {
                         var list by remember { mutableStateOf(false) }
-                        Tool(Icons.Default.MoreVert, "További műveletek") { list = true }
+                        Tool(Icons.Default.MoreVert, tr(R.string.tool_more)) { list = true }
                         DropdownMenu(list, { list = false }) { menu { list = false } }
                     }
-                    Tool(Icons.Default.PowerSettingsNew, "Kilépés", onExit)
+                    Tool(Icons.Default.PowerSettingsNew, tr(R.string.leave), onExit)
                 }
             }
         }
@@ -252,7 +254,7 @@ private fun BoxScope.Toolbar(
             Modifier.offset { IntOffset(shift.roundToInt(), 0) }
                 .pointerInput(limit) { detectHorizontalDragGestures { _, dx -> shift = (shift + dx).coerceIn(-limit.toFloat().coerceAtLeast(0f), limit.toFloat().coerceAtLeast(0f)) } }
                 .size(72.dp, 30.dp).clickable(onClick = onToggle)
-                .semantics { contentDescription = if (open) "Eszköztár becsukása" else "Eszköztár megnyitása" },
+                .semantics { contentDescription = if (open) tr(R.string.toolbar_close) else tr(R.string.toolbar_open) },
             Alignment.TopCenter,
         ) {
             Surface(color = back.copy(alpha = if (open) 0.94f else 0.6f), contentColor = MaterialTheme.colorScheme.onSurface, shape = RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp)) {
@@ -266,17 +268,17 @@ private fun BoxScope.Toolbar(
 private fun Tool(icon: ImageVector, label: String, onClick: () -> Unit) =
     IconButton(onClick, Modifier.size(52.dp)) { Icon(icon, label) }
 
-private val shortcuts = listOf(
+private val shortcuts get() = listOf(
     "Ctrl+Alt+Del" to listOf(RemoteKey.CTRL, RemoteKey.ALT, RemoteKey.DELETE),
-    "Start menü (Win)" to listOf(RemoteKey.WIN),
-    "Asztal mutatása (Win+D)" to listOf(RemoteKey.WIN, RemoteKey.D),
-    "Fájlkezelő (Win+E)" to listOf(RemoteKey.WIN, RemoteKey.E),
-    "Futtatás (Win+R)" to listOf(RemoteKey.WIN, RemoteKey.R),
-    "Zárolás (Win+L)" to listOf(RemoteKey.WIN, RemoteKey.L),
-    "Ablakváltás (Alt+Tab)" to listOf(RemoteKey.ALT, RemoteKey.TAB),
-    "Ablak bezárása (Alt+F4)" to listOf(RemoteKey.ALT, RemoteKey.F4),
-    "Feladatkezelő (Ctrl+Shift+Esc)" to listOf(RemoteKey.CTRL, RemoteKey.SHIFT, RemoteKey.ESC),
-    "Képernyőkép (PrtSc)" to listOf(RemoteKey.PRINT_SCREEN),
+    tr(R.string.sc_start) to listOf(RemoteKey.WIN),
+    tr(R.string.sc_desktop) to listOf(RemoteKey.WIN, RemoteKey.D),
+    tr(R.string.sc_files) to listOf(RemoteKey.WIN, RemoteKey.E),
+    tr(R.string.sc_run) to listOf(RemoteKey.WIN, RemoteKey.R),
+    tr(R.string.sc_lock) to listOf(RemoteKey.WIN, RemoteKey.L),
+    tr(R.string.sc_switch) to listOf(RemoteKey.ALT, RemoteKey.TAB),
+    tr(R.string.sc_close) to listOf(RemoteKey.ALT, RemoteKey.F4),
+    tr(R.string.sc_tasks) to listOf(RemoteKey.CTRL, RemoteKey.SHIFT, RemoteKey.ESC),
+    tr(R.string.sc_screenshot) to listOf(RemoteKey.PRINT_SCREEN),
 )
 
 @Composable
@@ -285,18 +287,18 @@ private fun SessionMenu(close: () -> Unit, s: RemoteSession, view: RemoteDesktop
     shortcuts.forEach { (label, keys) -> DropdownMenuItem({ Text(label) }, { close(); onShortcut(keys) }) }
     HorizontalDivider()
     // Belépőképernyőn, ahol a vágólap még nem él, a tartalom leütésekként is átvihető.
-    DropdownMenuItem({ Text("Vágólap begépelése") }, { close(); ClipboardBridge.text(activity)?.let { view.keyboard?.type(it) } })
-    DropdownMenuItem({ Text("Képernyő elforgatása") }, {
+    DropdownMenuItem({ Text(tr(R.string.type_clipboard)) }, { close(); ClipboardBridge.text(activity)?.let { view.keyboard?.type(it) } })
+    DropdownMenuItem({ Text(tr(R.string.rotate)) }, {
         close()
         val landscape = activity.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
         activity.requestedOrientation = if (landscape) ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
     })
-    DropdownMenuItem({ Text("Megosztott mappa") }, { close(); activity.startActivity(MainActivity.sharedFolder(activity).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) })
+    DropdownMenuItem({ Text(tr(R.string.shared_folder)) }, { close(); activity.startActivity(MainActivity.sharedFolder(activity).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) })
     val profiles by app.profiles.profiles.collectAsStateWithLifecycle()
     profiles.firstOrNull { it.protocol == Protocol.SSH && (it.id == s.profile.sshTunnelId || it.host.equals(s.profile.host, true)) }?.let { ssh ->
-        DropdownMenuItem({ Text("SFTP-fájlkezelő: ${ssh.title}") }, { close(); activity.startActivity(MainActivity.sftp(activity, ssh.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) })
+        DropdownMenuItem({ Text(tr(R.string.sftp_manager, ssh.title)) }, { close(); activity.startActivity(MainActivity.sftp(activity, ssh.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) })
     }
-    DropdownMenuItem({ Text("Kapcsolat adatai") }, { close(); onInfo() })
+    DropdownMenuItem({ Text(tr(R.string.connection_details)) }, { close(); onInfo() })
 }
 
 private val rowKeys = listOf(
@@ -319,11 +321,11 @@ private fun KeyRow(k: KeyboardController, view: RemoteDesktopView) {
                 m.label,
                 when (on) { KeyboardController.Mod.OFF -> MaterialTheme.colorScheme.surfaceContainerHighest; KeyboardController.Mod.ONCE -> MaterialTheme.colorScheme.primaryContainer; KeyboardController.Mod.LOCKED -> MaterialTheme.colorScheme.secondary },
                 if (on == KeyboardController.Mod.LOCKED) MaterialTheme.colorScheme.onSecondary else MaterialTheme.colorScheme.onSurface,
-                when (on) { KeyboardController.Mod.OFF -> "${m.label} kikapcsolva"; KeyboardController.Mod.ONCE -> "${m.label} a következő billentyűre"; KeyboardController.Mod.LOCKED -> "${m.label} rögzítve" },
+                when (on) { KeyboardController.Mod.OFF -> tr(R.string.mod_off, m.label); KeyboardController.Mod.ONCE -> tr(R.string.mod_once, m.label); KeyboardController.Mod.LOCKED -> tr(R.string.mod_locked, m.label) },
             ) { k.toggle(m) }
         }
-        rowKeys.forEach { r -> Key(r.label) { k.press(r) } }
-        listOf("Bal" to MouseButton.LEFT, "Középső" to MouseButton.MIDDLE, "Jobb" to MouseButton.RIGHT).forEach { (t, b) -> Key(t, description = "$t egérgomb") { view.click(b) } }
+        rowKeys.forEach { r -> Key(if (r == RemoteKey.MENU) tr(R.string.key_menu) else r.label) { k.press(r) } }
+        listOf(tr(R.string.mouse_left) to MouseButton.LEFT, tr(R.string.mouse_middle) to MouseButton.MIDDLE, tr(R.string.mouse_right) to MouseButton.RIGHT).forEach { (t, b) -> Key(t, description = tr(R.string.mouse_button, t)) { view.click(b) } }
     }
 }
 

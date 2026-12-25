@@ -4,8 +4,10 @@ import android.content.ContentValues
 import android.content.Context
 import android.os.Environment
 import android.provider.MediaStore
+import hu.tavasztal.R
 import hu.tavasztal.ssh.RemoteFile
 import hu.tavasztal.ssh.SftpClient
+import hu.tavasztal.tr
 import java.io.File
 import java.io.IOException
 import java.io.OutputStream
@@ -23,7 +25,7 @@ sealed interface SaveTarget {
             val part = File(target.path + ".resz")
             try {
                 part.outputStream().buffered(1 shl 16).use(block)
-                if (!part.renameTo(target)) throw IOException("A fájl nem menthető.")
+                if (!part.renameTo(target)) throw IOException(tr(R.string.file_not_saved))
             } finally { part.delete() }
         }
     }
@@ -37,9 +39,9 @@ sealed interface SaveTarget {
                 put(MediaStore.Downloads.RELATIVE_PATH, listOf(Environment.DIRECTORY_DOWNLOADS, "TavAsztal", dir).filter { it.isNotEmpty() }.joinToString("/"))
                 put(MediaStore.Downloads.IS_PENDING, 1)
             }
-            val uri = r.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v) ?: throw IOException("A Letöltések mappa nem írható.")
+            val uri = r.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v) ?: throw IOException(tr(R.string.downloads_unwritable))
             try {
-                (r.openOutputStream(uri) ?: throw IOException("A fájl nem írható.")).buffered(1 shl 16).use(block)
+                (r.openOutputStream(uri) ?: throw IOException(tr(R.string.file_unwritable))).buffered(1 shl 16).use(block)
                 r.update(uri, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
             } catch (e: Exception) {
                 r.delete(uri, null, null)

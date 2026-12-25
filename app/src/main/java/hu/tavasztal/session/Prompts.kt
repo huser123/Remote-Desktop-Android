@@ -1,13 +1,16 @@
 package hu.tavasztal.session
 
+import hu.tavasztal.R
+import hu.tavasztal.Texts
 import hu.tavasztal.data.TrustStore
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
+import hu.tavasztal.tr
 import java.text.DateFormat
 import java.util.Date
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
 enum class TrustAnswer { ALWAYS, ONCE, REJECT }
 
@@ -89,9 +92,10 @@ class Prompter(private val trust: TrustStore) {
 
     companion object {
         fun validity(from: Long, until: Long): String {
-            val f = DateFormat.getDateInstance(DateFormat.MEDIUM)
+            val f = DateFormat.getDateInstance(DateFormat.MEDIUM, Texts.locale)
             val expired = System.currentTimeMillis() > until
-            return "Érvényes: ${f.format(Date(from))} – ${f.format(Date(until))}" + if (expired) " (LEJÁRT)" else ""
+            val span = tr(R.string.validity, f.format(Date(from)), f.format(Date(until)))
+            return if (expired) tr(R.string.validity_expired, span) else span
         }
     }
 }

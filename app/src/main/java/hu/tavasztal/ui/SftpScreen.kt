@@ -64,10 +64,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import hu.tavasztal.App
+import hu.tavasztal.R
 import hu.tavasztal.files.SaveTarget
 import hu.tavasztal.files.SharedFolder
 import hu.tavasztal.ssh.RemoteFile
 import hu.tavasztal.ssh.SftpClient
+import hu.tavasztal.tr
+import hu.tavasztal.trn
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -90,17 +93,17 @@ fun SftpScreen(id: String, incoming: List<Uri>, onIncomingDone: () -> Unit, nav:
         snackbarHost = { SnackbarHost(snack) },
         topBar = {
             TopAppBar({ Text(profile?.title ?: "SFTP", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = { IconButton({ leave() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Vissza") } },
+                navigationIcon = { IconButton({ leave() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr(R.string.back)) } },
                 actions = {
                     if (m.files != null) {
-                        IconButton({ m.refresh() }) { Icon(Icons.Default.Refresh, "Frissítés") }
-                        IconButton({ creating = true }) { Icon(Icons.Default.CreateNewFolder, "Új mappa") }
+                        IconButton({ m.refresh() }) { Icon(Icons.Default.Refresh, tr(R.string.refresh)) }
+                        IconButton({ creating = true }) { Icon(Icons.Default.CreateNewFolder, tr(R.string.new_folder)) }
                         Box {
                             var open by remember { mutableStateOf(false) }
-                            IconButton({ open = true }) { Icon(Icons.Default.UploadFile, "Feltöltés") }
+                            IconButton({ open = true }) { Icon(Icons.Default.UploadFile, tr(R.string.upload)) }
                             DropdownMenu(open, { open = false }) {
-                                DropdownMenuItem({ Text("Fájlok a telefonról") }, { open = false; pick.launch(arrayOf("*/*")) })
-                                DropdownMenuItem({ Text("A megosztott mappából") }, { open = false; fromShared = true })
+                                DropdownMenuItem({ Text(tr(R.string.files_from_phone)) }, { open = false; pick.launch(arrayOf("*/*")) })
+                                DropdownMenuItem({ Text(tr(R.string.from_shared)) }, { open = false; fromShared = true })
                             }
                         }
                     }
@@ -111,17 +114,17 @@ fun SftpScreen(id: String, incoming: List<Uri>, onIncomingDone: () -> Unit, nav:
                 Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh) {
                     Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp, 10.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                         Column(Modifier.weight(1f), Arrangement.spacedBy(6.dp)) {
-                            Text((if (t.upload) "Feltöltés" else "Letöltés") + (if (t.count > 1) " (${t.index}/${t.count})" else "") + ": ${t.name}", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text((if (t.upload) tr(R.string.upload) else tr(R.string.download)) + (if (t.count > 1) " (${t.index}/${t.count})" else "") + ": ${t.name}", maxLines = 1, overflow = TextOverflow.Ellipsis)
                             if (t.total > 0) LinearProgressIndicator({ (t.done / t.total.toFloat()).coerceIn(0f, 1f) }, Modifier.fillMaxWidth()) else LinearProgressIndicator(Modifier.fillMaxWidth())
                             Text(Formatter.formatShortFileSize(ctx, t.done) + if (t.total > 0) " / " + Formatter.formatShortFileSize(ctx, t.total) else "", style = MaterialTheme.typography.bodySmall)
                         }
-                        TextButton({ m.stopTransfer() }) { Text("Leállítás") }
+                        TextButton({ m.stopTransfer() }) { Text(tr(R.string.stop)) }
                     }
                 }
             } ?: if (incoming.isNotEmpty() && m.files != null) Surface(color = MaterialTheme.colorScheme.secondaryContainer) {
                 Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp, 10.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                    Text("${incoming.size} fájl küldésre vár. Lépj a célmappába.", Modifier.weight(1f))
-                    Button({ m.upload(m.fromUris(incoming), say); onIncomingDone() }) { Text("Feltöltés ide") }
+                    Text(trn(R.plurals.files_waiting, incoming.size), Modifier.weight(1f))
+                    Button({ m.upload(m.fromUris(incoming), say); onIncomingDone() }) { Text(tr(R.string.upload_here)) }
                 }
             } else Unit
         },
@@ -133,31 +136,31 @@ fun SftpScreen(id: String, incoming: List<Uri>, onIncomingDone: () -> Unit, nav:
                 Surface(color = MaterialTheme.colorScheme.errorContainer) {
                     Row(Modifier.fillMaxWidth().padding(16.dp, 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                         Text(e, Modifier.weight(1f), color = MaterialTheme.colorScheme.onErrorContainer)
-                        TextButton({ m.connect() }) { Text("Újracsatlakozás") }
+                        TextButton({ m.connect() }) { Text(tr(R.string.reconnect)) }
                     }
                 }
             }
             if (files == null) {
-                if (m.busy) Column(Modifier.fillMaxSize(), Arrangement.spacedBy(16.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) { CircularProgressIndicator(); Text("Kapcsolódás: ${profile?.address.orEmpty()}") }
+                if (m.busy) Column(Modifier.fillMaxSize(), Arrangement.spacedBy(16.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) { CircularProgressIndicator(); Text(tr(R.string.connecting_to, profile?.address.orEmpty())) }
             } else {
                 Text(m.path, Modifier.fillMaxWidth().horizontalScroll(rememberScrollState(), reverseScrolling = true).padding(16.dp, 8.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 LazyColumn(Modifier.fillMaxSize()) {
-                    if (m.path != "/") item(key = "..") { ListItem({ Text("Egy szinttel feljebb") }, Modifier.clickable { m.go(SftpClient.parent(m.path)) }, leadingContent = { Icon(Icons.Default.ArrowUpward, null) }) }
-                    if (files.isEmpty()) item { Text("Ez a mappa üres.", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    if (m.path != "/") item(key = "..") { ListItem({ Text(tr(R.string.one_level_up)) }, Modifier.clickable { m.go(SftpClient.parent(m.path)) }, leadingContent = { Icon(Icons.Default.ArrowUpward, null) }) }
+                    if (files.isEmpty()) item { Text(tr(R.string.folder_empty), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     items(files, key = { it.name }) { f ->
                         var open by remember { mutableStateOf(false) }
                         ListItem(
                             { Text(f.name, maxLines = 1, overflow = TextOverflow.MiddleEllipsis) },
                             Modifier.clickable { if (f.isDir) m.go(f.path) else open = true },
-                            supportingContent = { Text((if (f.isDir) "Mappa" else Formatter.formatShortFileSize(ctx, f.size)) + "  ·  " + DateUtils.formatDateTime(ctx, f.modified, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_ALL or DateUtils.FORMAT_SHOW_YEAR) + if (f.isLink) "  ·  hivatkozás" else "") },
+                            supportingContent = { Text((if (f.isDir) tr(R.string.folder) else Formatter.formatShortFileSize(ctx, f.size)) + "  ·  " + DateUtils.formatDateTime(ctx, f.modified, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_ALL or DateUtils.FORMAT_SHOW_YEAR) + if (f.isLink) "  ·  " + tr(R.string.link) else "") },
                             leadingContent = { Icon(if (f.isDir) Icons.Default.Folder else Icons.AutoMirrored.Filled.InsertDriveFile, null, tint = if (f.isDir) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) },
                             trailingContent = {
-                                IconButton({ open = true }) { Icon(Icons.Default.MoreVert, "Műveletek: ${f.name}") }
+                                IconButton({ open = true }) { Icon(Icons.Default.MoreVert, tr(R.string.actions_for_profile, f.name)) }
                                 DropdownMenu(open, { open = false }) {
-                                    DropdownMenuItem({ Text("Letöltés a Letöltések mappába") }, { open = false; m.download(f, SaveTarget.Downloads, say) })
-                                    DropdownMenuItem({ Text("Letöltés a megosztott mappába") }, { open = false; m.download(f, SaveTarget.Shared, say) })
-                                    DropdownMenuItem({ Text("Átnevezés") }, { open = false; naming = f })
-                                    DropdownMenuItem({ Text("Törlés", color = MaterialTheme.colorScheme.error) }, { open = false; deleting = f })
+                                    DropdownMenuItem({ Text(tr(R.string.download_to_downloads)) }, { open = false; m.download(f, SaveTarget.Downloads, say) })
+                                    DropdownMenuItem({ Text(tr(R.string.download_to_shared)) }, { open = false; m.download(f, SaveTarget.Shared, say) })
+                                    DropdownMenuItem({ Text(tr(R.string.rename)) }, { open = false; naming = f })
+                                    DropdownMenuItem({ Text(tr(R.string.delete), color = MaterialTheme.colorScheme.error) }, { open = false; deleting = f })
                                 }
                             },
                         )
@@ -168,26 +171,26 @@ fun SftpScreen(id: String, incoming: List<Uri>, onIncomingDone: () -> Unit, nav:
     }
 
     PromptDialog(m.prompter)
-    if (creating) NameDialog("Új mappa", "", { creating = false }) { m.mkdir(it) }
-    naming?.let { f -> NameDialog("Átnevezés", f.name, { naming = null }) { m.rename(f, it) } }
+    if (creating) NameDialog(tr(R.string.new_folder), "", { creating = false }) { m.mkdir(it) }
+    naming?.let { f -> NameDialog(tr(R.string.rename), f.name, { naming = null }) { m.rename(f, it) } }
     deleting?.let { f ->
         AlertDialog(
-            onDismissRequest = { deleting = null }, title = { Text("Törlöd a távoli gépről?") },
-            text = { Text(if (f.isDir && !f.isLink) "A(z) ${f.name} mappa teljes tartalma törlődik. Ez nem vonható vissza." else "${f.name} törlődik. Ez nem vonható vissza.") },
-            confirmButton = { TextButton({ deleting = null; m.delete(f, say) }) { Text("Törlés", color = MaterialTheme.colorScheme.error) } },
-            dismissButton = { TextButton({ deleting = null }) { Text("Mégse") } },
+            onDismissRequest = { deleting = null }, title = { Text(tr(R.string.delete_remote_title)) },
+            text = { Text(if (f.isDir && !f.isLink) tr(R.string.delete_remote_folder, f.name) else tr(R.string.delete_remote_file, f.name)) },
+            confirmButton = { TextButton({ deleting = null; m.delete(f, say) }) { Text(tr(R.string.delete), color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton({ deleting = null }) { Text(tr(R.string.cancel)) } },
         )
     }
     m.conflict?.let { (_, names) ->
         AlertDialog(
-            onDismissRequest = { m.resolve(null, say) }, title = { Text("Ilyen nevű fájl már van") },
-            text = { Text(names.take(5).joinToString("\n") + if (names.size > 5) "\n…és még ${names.size - 5}" else "") },
+            onDismissRequest = { m.resolve(null, say) }, title = { Text(tr(R.string.conflict_title)) },
+            text = { Text(names.take(5).joinToString("\n") + if (names.size > 5) "\n" + trn(R.plurals.and_more, names.size - 5) else "") },
             confirmButton = {
                 Column(horizontalAlignment = Alignment.End) {
-                    TextButton({ m.resolve(OnConflict.RENAME, say) }) { Text("Megtartás új néven") }
-                    TextButton({ m.resolve(OnConflict.OVERWRITE, say) }) { Text("Felülírás", color = MaterialTheme.colorScheme.error) }
-                    TextButton({ m.resolve(OnConflict.SKIP, say) }) { Text("Ezek kihagyása") }
-                    TextButton({ m.resolve(null, say) }) { Text("Mégse") }
+                    TextButton({ m.resolve(OnConflict.RENAME, say) }) { Text(tr(R.string.conflict_rename)) }
+                    TextButton({ m.resolve(OnConflict.OVERWRITE, say) }) { Text(tr(R.string.conflict_overwrite), color = MaterialTheme.colorScheme.error) }
+                    TextButton({ m.resolve(OnConflict.SKIP, say) }) { Text(tr(R.string.conflict_skip)) }
+                    TextButton({ m.resolve(null, say) }) { Text(tr(R.string.cancel)) }
                 }
             },
         )
@@ -195,12 +198,12 @@ fun SftpScreen(id: String, incoming: List<Uri>, onIncomingDone: () -> Unit, nav:
     if (fromShared) {
         val list = remember { SharedFolder.dir(ctx).listFiles().orEmpty().filter { it.isFile }.sortedBy { it.name.lowercase() } }
         AlertDialog(
-            onDismissRequest = { fromShared = false }, title = { Text("Feltöltés a megosztott mappából") },
+            onDismissRequest = { fromShared = false }, title = { Text(tr(R.string.upload_from_shared)) },
             text = {
-                if (list.isEmpty()) Text("A megosztott mappában nincs fájl.")
+                if (list.isEmpty()) Text(tr(R.string.shared_no_files))
                 else LazyColumn { items(list) { f -> ListItem({ Text(f.name) }, Modifier.clickable { fromShared = false; m.upload(listOf(UploadItem(f.name, f.length()) { f.inputStream() }), say) }, supportingContent = { Text(Formatter.formatShortFileSize(ctx, f.length())) }) } }
             },
-            confirmButton = { TextButton({ fromShared = false }) { Text("Bezárás") } },
+            confirmButton = { TextButton({ fromShared = false }) { Text(tr(R.string.close)) } },
         )
     }
 }
@@ -218,11 +221,11 @@ fun NameDialog(title: String, initial: String, onClose: () -> Unit, onOk: (Strin
         text = {
             val bad = name.isNotEmpty() && !ok
             OutlinedTextField(
-                field, { field = it }, Modifier.fillMaxWidth().focusRequester(focus), label = { Text("Név") }, singleLine = true, isError = bad,
-                supportingText = if (bad) ({ Text("Ez a név nem használható; perjelet nem tartalmazhat.") }) else null,
+                field, { field = it }, Modifier.fillMaxWidth().focusRequester(focus), label = { Text(tr(R.string.name)) }, singleLine = true, isError = bad,
+                supportingText = if (bad) ({ Text(tr(R.string.bad_name)) }) else null,
             )
         },
-        confirmButton = { TextButton({ onClose(); onOk(name.trim()) }, enabled = ok) { Text("Rendben") } },
-        dismissButton = { TextButton(onClose) { Text("Mégse") } },
+        confirmButton = { TextButton({ onClose(); onOk(name.trim()) }, enabled = ok) { Text(tr(R.string.ok)) } },
+        dismissButton = { TextButton(onClose) { Text(tr(R.string.cancel)) } },
     )
 }

@@ -1,5 +1,7 @@
 package hu.tavasztal.rdp
 
+import hu.tavasztal.Language
+import hu.tavasztal.TestTexts
 import hu.tavasztal.data.DisplayOptions
 import hu.tavasztal.data.Profile
 import hu.tavasztal.data.RdpOptions
@@ -13,6 +15,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RdpTest {
+    init { TestTexts.use(Language.HUNGARIAN) }
+
     private val login = RdpArgs.Login("anna", "ti,to\"k", "CEG")
     private fun args(p: Profile = Profile(host = "gep.pelda"), size: DisplaySize = DisplaySize(1600, 720, 100), drive: String? = null, end: Pair<String, Int> = p.host to p.port) =
         RdpArgs.build(p, login, size, "telefon", drive, endpoint = end)

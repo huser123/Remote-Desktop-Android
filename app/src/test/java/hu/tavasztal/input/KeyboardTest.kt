@@ -11,7 +11,10 @@ class KeyboardTest {
     private val k = KeyboardController(object : KeySink {
         override fun key(key: RemoteKey, down: Boolean) { log += (if (down) "+" else "-") + key.name }
         override fun text(text: String) { log += "\"$text\"" }
-    })
+    }, clock = { now }).apply { settle() }
+    private var now = 0L
+
+    init { log.clear() } // a módosítók első rendezése (StuckModifierTest) itt nem érdekes
 
     @Test fun `sima gépelés szövegként megy`() { k.type("árvíztűrő"); assertEquals(listOf("\"árvíztűrő\""), log) }
 

@@ -10,6 +10,7 @@ import android.provider.DocumentsContract.Root
 import android.provider.DocumentsProvider
 import android.webkit.MimeTypeMap
 import hu.tavasztal.R
+import hu.tavasztal.tr
 import java.io.File
 import java.io.FileNotFoundException
 
@@ -31,7 +32,7 @@ class SharedFolderProvider : DocumentsProvider() {
     override fun queryRoots(projection: Array<out String>?): Cursor = MatrixCursor(projection ?: ROOT_COLUMNS).apply {
         newRow().add(Root.COLUMN_ROOT_ID, ROOT).add(Root.COLUMN_DOCUMENT_ID, ROOT)
             .add(Root.COLUMN_TITLE, context!!.getString(R.string.app_name))
-            .add(Root.COLUMN_SUMMARY, "Megosztott mappa")
+            .add(Root.COLUMN_SUMMARY, tr(R.string.shared_folder))
             .add(Root.COLUMN_FLAGS, Root.FLAG_SUPPORTS_CREATE or Root.FLAG_LOCAL_ONLY or Root.FLAG_SUPPORTS_IS_CHILD)
             .add(Root.COLUMN_ICON, R.mipmap.ic_launcher)
             .add(Root.COLUMN_AVAILABLE_BYTES, base.usableSpace)
@@ -72,21 +73,21 @@ class SharedFolderProvider : DocumentsProvider() {
     override fun createDocument(parentDocumentId: String, mimeType: String, displayName: String): String {
         val f = SharedFolder.freeName(file(parentDocumentId), SharedFolder.safeName(displayName))
         val ok = if (mimeType == Document.MIME_TYPE_DIR) f.mkdir() else f.createNewFile()
-        if (!ok) throw FileNotFoundException("Nem hozható létre: $displayName")
+        if (!ok) throw FileNotFoundException(tr(R.string.doc_cannot_create, displayName))
         changed(parentDocumentId)
         return id(f)
     }
 
     override fun deleteDocument(documentId: String) {
         val f = file(documentId)
-        if (f == base || !f.deleteRecursively()) throw FileNotFoundException("Nem törölhető")
+        if (f == base || !f.deleteRecursively()) throw FileNotFoundException(tr(R.string.doc_cannot_delete))
         changed(id(f.parentFile!!))
     }
 
     override fun renameDocument(documentId: String, displayName: String): String {
         val f = file(documentId)
         val to = SharedFolder.freeName(f.parentFile!!, SharedFolder.safeName(displayName))
-        if (f == base || !f.renameTo(to)) throw FileNotFoundException("Nem nevezhető át")
+        if (f == base || !f.renameTo(to)) throw FileNotFoundException(tr(R.string.doc_cannot_rename))
         changed(id(to.parentFile!!))
         return id(to)
     }

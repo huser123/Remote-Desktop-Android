@@ -2,6 +2,7 @@ package hu.tavasztal.vnc
 
 import android.graphics.Bitmap
 import android.graphics.Rect
+import hu.tavasztal.R
 import hu.tavasztal.data.Profile
 import hu.tavasztal.data.Quality
 import hu.tavasztal.data.ResolutionMode
@@ -20,6 +21,7 @@ import hu.tavasztal.session.SessionServices
 import hu.tavasztal.session.SessionState
 import hu.tavasztal.ssh.SshConnector
 import hu.tavasztal.ssh.SshTunnel
+import hu.tavasztal.tr
 import java.io.IOException
 import java.util.concurrent.ConcurrentLinkedQueue
 
@@ -50,7 +52,7 @@ class VncSession(profile: Profile, services: SessionServices) : RemoteSession(pr
         this.size = size
         stopping = false
         prompter.reopen()
-        stateFlow.value = SessionState.Connecting("Kapcsolódás: ${profile.address}")
+        stateFlow.value = SessionState.Connecting(tr(R.string.connecting_to, profile.address))
         Thread({ run() }, "vnc-halozat").start()
     }
 
@@ -81,12 +83,12 @@ class VncSession(profile: Profile, services: SessionServices) : RemoteSession(pr
         declined = false
         if (profile.sshTunnelId != null && tunnel?.alive != true) {
             tunnel?.close()
-            val via = services.profiles[profile.sshTunnelId] ?: return Outcome.Failed("Az alagúthoz beállított SSH-kapcsolat már nem létezik.")
-            if (state.value is SessionState.Connecting) stateFlow.value = SessionState.Connecting("SSH-alagút: ${via.title}")
+            val via = services.profiles[profile.sshTunnelId] ?: return Outcome.Failed(tr(R.string.tunnel_missing))
+            if (state.value is SessionState.Connecting) stateFlow.value = SessionState.Connecting(tr(R.string.tunnel_to, via.title))
             tunnel = SshTunnel.open(services.ssh, via, profile.host, profile.port, prompter)
         }
         val h = VncNative.nativeCreate(this, if (profile.display.colorDepth == 16) 16 else 32)
-        if (h == 0L) return Outcome.Failed("A VNC-könyvtár nem indult el.")
+        if (h == 0L) return Outcome.Failed(tr(R.string.vnc_lib_failed))
         synchronized(lock) { handle = h }
         try {
             if (stopping) return Outcome.Failed(null)
@@ -96,17 +98,17 @@ class VncSession(profile: Profile, services: SessionServices) : RemoteSession(pr
             VncNative.nativeConfigure(h, host.toByteArray(), port, enc.toByteArray(), compress, quality, true, known, 15)
             when (VncNative.nativeConnect(h)) {
                 VncNative.OK -> Unit
-                VncNative.CANCELLED -> return Outcome.Failed(if (declined) "A titkosítatlan kapcsolatot nem engedélyezted." else null)
-                VncNative.CERT_REJECTED -> return Outcome.Failed("A tanúsítványt nem fogadtad el, a kapcsolat megszakítva.")
-                VncNative.NETWORK -> return Outcome.Dropped("A gép nem érhető el: ${profile.address}. Fut rajta a VNC-kiszolgáló?")
+                VncNative.CANCELLED -> return Outcome.Failed(if (declined) tr(R.string.vnc_unencrypted_declined) else null)
+                VncNative.CERT_REJECTED -> return Outcome.Failed(tr(R.string.cert_declined))
+                VncNative.NETWORK -> return Outcome.Dropped(tr(R.string.vnc_unreachable, profile.address))
                 else -> {
                     val log = String(VncNative.nativeLastLog(h))
                     if (isAuthFailure(log)) { askAgain = true; return Outcome.Retry }
-                    return Outcome.Dropped("A VNC-kapcsolat nem jött létre: $log")
+                    return Outcome.Dropped(tr(R.string.vnc_failed, log))
                 }
             }
             val sec = VncNative.nativeInfo(h)
-            if (!encrypted(sec) && !confirmUnencrypted()) return Outcome.Failed("A titkosítatlan kapcsolatot nem engedélyezted.")
+            if (!encrypted(sec) && !confirmUnencrypted()) return Outcome.Failed(tr(R.string.vnc_unencrypted_declined))
             askAgain = false
             connected()
             services.profiles.touch(profile.id)
@@ -122,7 +124,7 @@ class VncSession(profile: Profile, services: SessionServices) : RemoteSession(pr
                 while (true) (jobs.poll() ?: break)(h)
                 if (!VncNative.nativePoll(h, 100)) break
             }
-            return Outcome.Dropped("A VNC-kapcsolat megszakadt.")
+            return Outcome.Dropped(tr(R.string.vnc_lost))
         } finally {
             input?.close(); input = null
             jobs.clear()
@@ -134,11 +136,11 @@ class VncSession(profile: Profile, services: SessionServices) : RemoteSession(pr
 
     private fun describe(sec: IntArray, name: String) {
         infoFlow.value = listOf(
-            "Protokoll" to "VNC (RFB)",
-            "Gép" to name,
-            "Védelem" to security(sec) + if (tunnel != null) " + SSH-alagút" else "",
-            "Vágólap" to if (sec[3] != 0) "Unicode" else "csak nyugat-európai betűk (a kiszolgáló régi változata)",
-            "Felbontás" to (frameFlow.value?.let { "${it.width} × ${it.height}" } ?: ""),
+            tr(R.string.info_protocol) to "VNC (RFB)",
+            tr(R.string.info_computer) to name,
+            tr(R.string.info_protection) to security(sec).let { if (tunnel != null) tr(R.string.with_tunnel, it) else it },
+            tr(R.string.info_clipboard) to if (sec[3] != 0) "Unicode" else tr(R.string.vnc_latin_only),
+            tr(R.string.resolution) to (frameFlow.value?.let { "${it.width} × ${it.height}" } ?: ""),
         )
     }
 
@@ -148,11 +150,9 @@ class VncSession(profile: Profile, services: SessionServices) : RemoteSession(pr
     private fun confirmUnencrypted(): Boolean {
         if (unencryptedOk) return true
         unencryptedOk = prompter.confirm(
-            "Titkosítatlan kapcsolat",
-            "Ez a VNC-kiszolgáló nem kínál titkosítást: a képet és a leütött billentyűket a hálózaton bárki lehallgathatja. " +
-                "Saját otthoni hálózaton vagy VPN-en (például Tailscale, WireGuard) át ez vállalható, nyilvános Wi-Fi-n nem. " +
-                "Biztonságos megoldás: állíts be SSH-alagutat a kapcsolatnál.",
-            "Megbízom a hálózatban",
+            tr(R.string.vnc_unencrypted_title),
+            tr(R.string.vnc_unencrypted_text),
+            tr(R.string.vnc_trust_network),
         )
         if (unencryptedOk) services.profiles[profile.id]?.let { services.profiles.save(it.copy(vnc = it.vnc.copy(allowUnencrypted = true))) }
         else declined = true
@@ -169,7 +169,8 @@ class VncSession(profile: Profile, services: SessionServices) : RemoteSession(pr
     override fun onSize(width: Int, height: Int) {
         val cfg = if (profile.display.colorDepth == 16) Bitmap.Config.RGB_565 else Bitmap.Config.ARGB_8888
         frameFlow.value = Bitmap.createBitmap(width, height, cfg).apply { setHasAlpha(false) }
-        infoFlow.value = infoFlow.value.map { if (it.first == "Felbontás") it.first to "$width × $height" else it }
+        // A felbontás a lista utolsó sora; felirat szerint keresni nem lehet, mert az a közben átállított nyelvtől függ.
+        infoFlow.value = infoFlow.value.let { l -> l.mapIndexed { i, row -> if (i == l.lastIndex) row.first to "$width × $height" else row } }
     }
 
     override fun onUpdate(x: Int, y: Int, width: Int, height: Int) {
@@ -192,8 +193,8 @@ class VncSession(profile: Profile, services: SessionServices) : RemoteSession(pr
     override fun onBell() { eventFlow.tryEmit(SessionEvent.Bell) }
 
     override fun onCertificate(subject: ByteArray, from: Long, until: Long, sha256: ByteArray): Boolean = prompter.verify(
-        "vnc", "tanúsítvány", profile.address, TrustStore.Entry(sha256.toFingerprint(), String(subject)),
-        listOfNotNull(String(subject).ifBlank { null }?.let { "Név: $it" }, Prompter.validity(from * 1000, until * 1000)),
+        "vnc", tr(R.string.what_cert), profile.address, TrustStore.Entry(sha256.toFingerprint(), String(subject)),
+        listOfNotNull(String(subject).ifBlank { null }?.let { tr(R.string.cert_name, it) }, Prompter.validity(from * 1000, until * 1000)),
     )
 
     override fun onCredentials(needUser: Boolean): Array<ByteArray>? {
@@ -201,7 +202,7 @@ class VncSession(profile: Profile, services: SessionServices) : RemoteSession(pr
         if (!askAgain && password == null) password = services.secrets.get(profile.id, Kind.PASSWORD)
         val saved = password
         if (askAgain || saved == null || needUser && user.isBlank()) {
-            val a = prompter.credentials("Belépés: ${profile.title}", needUser, user, retry = askAgain) ?: return null
+            val a = prompter.credentials(tr(R.string.sign_in_to, profile.title), needUser, user, retry = askAgain) ?: return null
             askAgain = false
             password = a.password
             if (needUser) user = a.user
@@ -279,8 +280,8 @@ class VncSession(profile: Profile, services: SessionServices) : RemoteSession(pr
             log.contains("password", true) || log.contains("too many", true)
 
         internal fun security(sec: IntArray): String = when {
-            sec[2] != 0 -> when (sec[1]) { 257, 258, 259 -> "TLS, a gép azonosítása nélkül"; 260, 261, 262 -> "TLS, ellenőrzött tanúsítvánnyal"; else -> "TLS" }
-            else -> "nincs titkosítás"
+            sec[2] != 0 -> when (sec[1]) { 257, 258, 259 -> tr(R.string.vnc_tls_anonymous); 260, 261, 262 -> tr(R.string.vnc_tls_verified); else -> "TLS" }
+            else -> tr(R.string.vnc_no_encryption)
         }
     }
 }

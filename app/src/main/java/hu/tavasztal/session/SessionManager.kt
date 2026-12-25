@@ -67,6 +67,9 @@ class SessionManager(private val app: App) {
         try { ContextCompat.startForegroundService(app, Intent(app, SessionService::class.java)) } catch (_: IllegalStateException) { }
     }
 
+    /** Nyelvváltás után újra kiírja az élő értesítést; ha nincs élő kapcsolat, nem indít semmit. */
+    fun refreshNotification() { if (transfer.value != null || _sessions.value.values.any { it.active }) startService() }
+
     /** Indítás; ha kell, előbb ébresztőcsomaggal. */
     fun start(s: RemoteSession, size: DisplaySize) {
         scope.launch {

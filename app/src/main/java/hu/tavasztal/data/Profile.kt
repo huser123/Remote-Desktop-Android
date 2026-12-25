@@ -1,7 +1,10 @@
 package hu.tavasztal.data
 
-import kotlinx.serialization.Serializable
+import androidx.annotation.StringRes
+import hu.tavasztal.R
+import hu.tavasztal.tr
 import java.util.UUID
+import kotlinx.serialization.Serializable
 
 @Serializable
 enum class Protocol(val label: String, val defaultPort: Int) {
@@ -9,29 +12,45 @@ enum class Protocol(val label: String, val defaultPort: Int) {
 }
 
 @Serializable
-enum class TouchMode(val label: String) { TRACKPAD("Trackpad"), DIRECT("Közvetlen érintés") }
+enum class TouchMode(@StringRes private val text: Int) {
+    TRACKPAD(R.string.trackpad), DIRECT(R.string.touch_direct);
 
-@Serializable
-enum class ResolutionMode(val label: String) {
-    DYNAMIC("A telefonhoz igazodó (dinamikus)"), FIXED("Rögzített méret")
+    val label get() = tr(text)
 }
 
 @Serializable
-enum class SecurityMode(val label: String) {
-    AUTO("Automatikus (NLA, majd TLS)"), NLA("Csak NLA"), TLS("Csak TLS"), RDP("Régi RDP-titkosítás (gyenge)")
+enum class ResolutionMode(@StringRes private val text: Int) {
+    DYNAMIC(R.string.res_dynamic), FIXED(R.string.res_fixed);
+
+    val label get() = tr(text)
 }
 
 @Serializable
-enum class Quality(val label: String) { BEST("Legjobb kép"), BALANCED("Kiegyensúlyozott"), SPEED("Lassú hálózat") }
+enum class SecurityMode(@StringRes private val text: Int) {
+    AUTO(R.string.sec_auto), NLA(R.string.sec_nla), TLS(R.string.sec_tls), RDP(R.string.sec_rdp);
 
-@Serializable
-enum class SoundMode(val label: String) {
-    PHONE("Lejátszás a telefonon"), REMOTE("Lejátszás a távoli gépen"), OFF("Nincs hang")
+    val label get() = tr(text)
 }
 
 @Serializable
-enum class DriveMode(val label: String) {
-    NONE("Nincs"), APP_FOLDER("Az alkalmazás megosztott mappája"), ALL_STORAGE("A telefon teljes tárhelye")
+enum class Quality(@StringRes private val text: Int) {
+    BEST(R.string.quality_best), BALANCED(R.string.quality_balanced), SPEED(R.string.quality_speed);
+
+    val label get() = tr(text)
+}
+
+@Serializable
+enum class SoundMode(@StringRes private val text: Int) {
+    PHONE(R.string.sound_phone), REMOTE(R.string.sound_remote), OFF(R.string.sound_off);
+
+    val label get() = tr(text)
+}
+
+@Serializable
+enum class DriveMode(@StringRes private val text: Int) {
+    NONE(R.string.drive_none), APP_FOLDER(R.string.drive_app), ALL_STORAGE(R.string.drive_all);
+
+    val label get() = tr(text)
 }
 
 @Serializable
@@ -118,16 +137,16 @@ data class Profile(
 
     /** Mező → hibaüzenet; üres, ha menthető. */
     fun validate(): Map<String, String> = buildMap {
-        if (host.isBlank()) put("host", "Add meg a gép nevét vagy IP-címét.")
-        else if (host.any { it.isWhitespace() || it == '/' || it == '"' }) put("host", "A gépnév nem tartalmazhat szóközt vagy perjelet.")
-        if (port !in 1..65535) put("port", "1 és 65535 közötti szám kell.")
+        if (host.isBlank()) put("host", tr(R.string.err_host))
+        else if (host.any { it.isWhitespace() || it == '/' || it == '"' }) put("host", tr(R.string.err_host_chars))
+        if (port !in 1..65535) put("port", tr(R.string.err_port))
         if (display.mode == ResolutionMode.FIXED) {
             if (display.width !in 200..8192) put("width", "200–8192")
             if (display.height !in 200..8192) put("height", "200–8192")
         }
-        if (wol.mac.isNotBlank() && hu.tavasztal.net.WakeOnLan.parseMac(wol.mac) == null) put("mac", "Például: 00:11:22:AA:BB:CC")
+        if (wol.mac.isNotBlank() && hu.tavasztal.net.WakeOnLan.parseMac(wol.mac) == null) put("mac", tr(R.string.err_mac))
         if (wol.port !in 1..65535) put("wolPort", "1–65535")
-        if (sshTunnelId == id) put("tunnel", "A kapcsolat nem lehet a saját alagútja.")
+        if (sshTunnelId == id) put("tunnel", tr(R.string.err_tunnel_self))
         if (rdp.gatewayHost.isNotBlank() && rdp.gatewayPort !in 1..65535) put("gatewayPort", "1–65535")
     }
 }

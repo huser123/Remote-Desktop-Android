@@ -51,18 +51,21 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import hu.tavasztal.App
+import hu.tavasztal.R
 import hu.tavasztal.data.Protocol
 import hu.tavasztal.files.SharedFolder
 import hu.tavasztal.files.SharedFolderProvider
+import hu.tavasztal.tr
+import hu.tavasztal.trn
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
 
 private suspend fun importAll(c: android.content.Context, uris: List<Uri>): String = withContext(Dispatchers.IO) {
     val r = uris.map { u -> runCatching { SharedFolder.import(c, u) } }
     val bad = r.count { it.isFailure }
-    if (bad == 0) "${r.size} fájl a megosztott mappában." else "${r.size - bad} fájl bemásolva, $bad nem sikerült: ${r.first { it.isFailure }.exceptionOrNull()?.message}"
+    if (bad == 0) trn(R.plurals.shared_added, r.size) else trn(R.plurals.shared_added_partly, r.size - bad, bad, r.first { it.isFailure }.exceptionOrNull()?.message)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -88,26 +91,26 @@ fun SharedFilesScreen(nav: Nav, snack: SnackbarHostState, say: (String) -> Unit)
 
     Scaffold(
         snackbarHost = { SnackbarHost(snack) },
-        topBar = { TopAppBar({ Text("Megosztott mappa") }, navigationIcon = { IconButton({ nav.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Vissza") } }) },
-        floatingActionButton = { ExtendedFloatingActionButton(onClick = { pick.launch(arrayOf("*/*")) }, icon = { Icon(Icons.Default.Add, null) }, text = { Text("Fájl hozzáadása") }) },
+        topBar = { TopAppBar({ Text(tr(R.string.shared_folder)) }, navigationIcon = { IconButton({ nav.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr(R.string.back)) } }) },
+        floatingActionButton = { ExtendedFloatingActionButton(onClick = { pick.launch(arrayOf("*/*")) }, icon = { Icon(Icons.Default.Add, null) }, text = { Text(tr(R.string.add_file)) }) },
     ) { pad ->
         LazyColumn(Modifier.fillMaxSize().padding(pad)) {
-            item { Text("RDP-kapcsolatban ez a mappa meghajtóként látszik a távoli gépen. A telefon Fájlok alkalmazásában TávAsztal néven éred el.", Modifier.padding(16.dp, 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            if (files.isEmpty()) item { Text("Még nincs benne fájl.", Modifier.padding(16.dp)) }
+            item { Text(tr(R.string.shared_note), Modifier.padding(16.dp, 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            if (files.isEmpty()) item { Text(tr(R.string.shared_empty), Modifier.padding(16.dp)) }
             items(files, key = { it.name }) { f ->
                 var open by remember { mutableStateOf(false) }
                 ListItem(
                     { Text(f.name) }, Modifier.clickable { open = true },
-                    supportingContent = { Text(if (f.isDirectory) "Mappa" else Formatter.formatShortFileSize(ctx, f.length())) },
+                    supportingContent = { Text(if (f.isDirectory) tr(R.string.folder) else Formatter.formatShortFileSize(ctx, f.length())) },
                     leadingContent = { Icon(if (f.isDirectory) Icons.Default.Folder else Icons.AutoMirrored.Filled.InsertDriveFile, null) },
                     trailingContent = {
-                        IconButton({ open = true }) { Icon(Icons.Default.MoreVert, "Műveletek: ${f.name}") }
+                        IconButton({ open = true }) { Icon(Icons.Default.MoreVert, tr(R.string.actions_for_profile, f.name)) }
                         DropdownMenu(open, { open = false }) {
                             if (f.isFile) {
-                                DropdownMenuItem({ Text("Megnyitás") }, { open = false; runCatching { ctx.startActivity(intent(f, Intent.ACTION_VIEW)) }.onFailure { say("Nincs hozzá alkalmazás.") } })
-                                DropdownMenuItem({ Text("Küldés") }, { open = false; ctx.startActivity(intent(f, Intent.ACTION_SEND)) })
+                                DropdownMenuItem({ Text(tr(R.string.open)) }, { open = false; runCatching { ctx.startActivity(intent(f, Intent.ACTION_VIEW)) }.onFailure { say(tr(R.string.no_app)) } })
+                                DropdownMenuItem({ Text(tr(R.string.send)) }, { open = false; ctx.startActivity(intent(f, Intent.ACTION_SEND)) })
                             }
-                            DropdownMenuItem({ Text("Törlés", color = MaterialTheme.colorScheme.error) }, { open = false; deleting = f })
+                            DropdownMenuItem({ Text(tr(R.string.delete), color = MaterialTheme.colorScheme.error) }, { open = false; deleting = f })
                         }
                     },
                 )
@@ -116,9 +119,9 @@ fun SharedFilesScreen(nav: Nav, snack: SnackbarHostState, say: (String) -> Unit)
     }
     deleting?.let { f ->
         AlertDialog(
-            onDismissRequest = { deleting = null }, title = { Text("Törlöd a telefonról?") }, text = { Text(f.name + if (f.isDirectory) " és a teljes tartalma törlődik." else " törlődik.") },
-            confirmButton = { TextButton({ f.deleteRecursively(); deleting = null; version++ }) { Text("Törlés", color = MaterialTheme.colorScheme.error) } },
-            dismissButton = { TextButton({ deleting = null }) { Text("Mégse") } },
+            onDismissRequest = { deleting = null }, title = { Text(tr(R.string.delete_phone_title)) }, text = { Text(tr(if (f.isDirectory) R.string.delete_phone_folder else R.string.delete_phone_file, f.name)) },
+            confirmButton = { TextButton({ f.deleteRecursively(); deleting = null; version++ }) { Text(tr(R.string.delete), color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton({ deleting = null }) { Text(tr(R.string.cancel)) } },
         )
     }
 }
@@ -132,15 +135,15 @@ fun ShareScreen(uris: List<Uri>, nav: Nav, snack: SnackbarHostState, say: (Strin
     val profiles by App.of(ctx).profiles.profiles.collectAsStateWithLifecycle()
     Scaffold(
         snackbarHost = { SnackbarHost(snack) },
-        topBar = { TopAppBar({ Text(if (uris.size == 1) "Hová kerüljön a fájl?" else "Hová kerüljön a ${uris.size} fájl?") }, navigationIcon = { IconButton({ onDone(); nav.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Mégse") } }) },
+        topBar = { TopAppBar({ Text(trn(R.plurals.share_where, uris.size)) }, navigationIcon = { IconButton({ onDone(); nav.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr(R.string.cancel)) } }) },
     ) { pad ->
         Column(Modifier.fillMaxSize().padding(pad), Arrangement.Top) {
-            ListItem({ Text("Megosztott mappa") }, Modifier.fillMaxWidth().clickable(uris.isNotEmpty()) {
+            ListItem({ Text(tr(R.string.shared_folder)) }, Modifier.fillMaxWidth().clickable(uris.isNotEmpty()) {
                 scope.launch { say(importAll(ctx.applicationContext, uris)); onDone(); nav.root(Route.SHARED) }
-            }, supportingContent = { Text("RDP-kapcsolatban a távoli gép meghajtóként látja") }, leadingContent = { Icon(Icons.Default.FolderShared, null) })
+            }, supportingContent = { Text(tr(R.string.share_shared_note)) }, leadingContent = { Icon(Icons.Default.FolderShared, null) })
             val ssh = profiles.filter { it.protocol == Protocol.SSH }
-            ssh.forEach { p -> ListItem({ Text(p.title) }, Modifier.clickable { nav.go(Route.sftp(p.id)) }, supportingContent = { Text("Feltöltés SFTP-vel  ·  ${p.address}") }, leadingContent = { Icon(Icons.Default.SyncAlt, null) }) }
-            if (ssh.isEmpty()) Text("Közvetlen feltöltéshez vegyél fel egy SSH-kapcsolatot.", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            ssh.forEach { p -> ListItem({ Text(p.title) }, Modifier.clickable { nav.go(Route.sftp(p.id)) }, supportingContent = { Text(tr(R.string.share_sftp_note, p.address)) }, leadingContent = { Icon(Icons.Default.SyncAlt, null) }) }
+            if (ssh.isEmpty()) Text(tr(R.string.share_ssh_none), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

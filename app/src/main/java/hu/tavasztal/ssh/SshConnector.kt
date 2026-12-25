@@ -7,10 +7,12 @@ import com.jcraft.jsch.JSchException
 import com.jcraft.jsch.Session
 import com.jcraft.jsch.UIKeyboardInteractive
 import com.jcraft.jsch.UserInfo
+import hu.tavasztal.R
 import hu.tavasztal.data.Profile
 import hu.tavasztal.data.SecretStore
 import hu.tavasztal.data.TrustStore
 import hu.tavasztal.session.Prompter
+import hu.tavasztal.tr
 import java.io.IOException
 import java.security.MessageDigest
 import java.util.Base64
@@ -29,7 +31,7 @@ class SshConnector(private val trust: TrustStore, private val secrets: SecretRea
         var remember = false
         val key = if (p.ssh.useKey) secrets.get(p.id, SecretStore.Kind.SSH_KEY) else null
         if ((password == null && key == null) || user.isBlank()) {
-            val l = prompter.credentials("Belépés: ${p.title}", user.isBlank(), user) ?: throw Cancelled()
+            val l = prompter.credentials(tr(R.string.sign_in_to, p.title), user.isBlank(), user) ?: throw Cancelled()
             password = l.password; if (user.isBlank()) user = l.user; remember = l.remember
         }
         var keyLocked = false
@@ -41,7 +43,7 @@ class SshConnector(private val trust: TrustStore, private val secrets: SecretRea
                 try {
                     jsch.addIdentity(p.id, key.toByteArray(), null, phrase?.toByteArray())
                 } catch (e: JSchException) {
-                    throw IOException("A privát kulcs nem olvasható be: ${e.message}")
+                    throw IOException(tr(R.string.ssh_key_bad, e.message))
                 }
                 keyLocked = jsch.identityRepository.identities.any { it.isEncrypted }
             }
@@ -65,24 +67,24 @@ class SshConnector(private val trust: TrustStore, private val secrets: SecretRea
                         // Elutasított kulcs után is felajánljuk a jelszavas belépést.
                         val problem = when {
                             key == null || password != null -> null
-                            keyLocked -> "A kulcs jelmondata hiányzik vagy hibás. A kapcsolat szerkesztésénél megadhatod, vagy lépj be jelszóval."
-                            else -> "A gép nem fogadta el a kulcsot. Beléphetsz jelszóval."
+                            keyLocked -> tr(R.string.ssh_key_locked)
+                            else -> tr(R.string.ssh_key_refused)
                         }
-                        val l = prompter.credentials("Belépés: ${p.title}", needUser = true, user = user, retry = true, problem = problem) ?: throw Cancelled()
+                        val l = prompter.credentials(tr(R.string.sign_in_to, p.title), needUser = true, user = user, retry = true, problem = problem) ?: throw Cancelled()
                         user = l.user; password = l.password; remember = l.remember
                     }
-                    m.contains("HostKey") || m.contains("host key", ignoreCase = true) -> throw IOException("Az SSH-gépkulcsot nem fogadtad el, a kapcsolat megszakítva.")
-                    m.contains("timeout") || m.contains("timed out") -> throw IOException("Nincs válasz: ${p.address}")
-                    m.contains("UnknownHost") -> throw IOException("A gépnév nem oldható fel: ${p.host}")
-                    m.contains("refused") -> throw IOException("A gép elutasította az SSH-kapcsolatot: ${p.address}")
-                    m.contains("Algorithm negotiation") -> throw IOException("Nincs közös titkosítási eljárás a kiszolgálóval.")
-                    else -> throw IOException("SSH-hiba: $m")
+                    m.contains("HostKey") || m.contains("host key", ignoreCase = true) -> throw IOException(tr(R.string.ssh_hostkey_declined))
+                    m.contains("timeout") || m.contains("timed out") -> throw IOException(tr(R.string.ssh_timeout, p.address))
+                    m.contains("UnknownHost") -> throw IOException(tr(R.string.probe_unknown_host, p.host))
+                    m.contains("refused") -> throw IOException(tr(R.string.ssh_refused, p.address))
+                    m.contains("Algorithm negotiation") -> throw IOException(tr(R.string.ssh_no_algorithm))
+                    else -> throw IOException(tr(R.string.ssh_error, m))
                 }
             }
         }
     }
 
-    class Cancelled : IOException("Megszakítva")
+    class Cancelled : IOException(tr(R.string.interrupted))
 
     /** A tárolt jelszót adja a keyboard-interactive kérdésekre is. */
     private class Answers(private val password: String?) : UserInfo, UIKeyboardInteractive {
@@ -108,7 +110,7 @@ internal class TofuRepository(private val trust: TrustStore, private val prompte
         val hk = HostKey(host ?: address, key)
         val fp = fingerprint(key)
         val entry = TrustStore.Entry(fp, keyType = hk.type, key = Base64.getEncoder().encodeToString(key))
-        val ok = prompter.verify("ssh", "SSH-gépkulcs", address, entry, listOf("Típus: ${hk.type}"))
+        val ok = prompter.verify("ssh", tr(R.string.what_ssh_key), address, entry, listOf(tr(R.string.key_type, hk.type)))
         return if (ok) HostKeyRepository.OK else HostKeyRepository.CHANGED
     }
 
@@ -144,7 +146,7 @@ class SshTunnel private constructor(private val session: Session, val localPort:
                 return SshTunnel(s, s.setPortForwardingL("127.0.0.1", 0, host, port))
             } catch (e: JSchException) {
                 s.disconnect()
-                throw IOException("Az SSH-alagút nem jött létre: ${e.message}")
+                throw IOException(tr(R.string.tunnel_failed, e.message))
             }
         }
     }
