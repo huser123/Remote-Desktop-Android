@@ -113,7 +113,7 @@ változatával, helyben futó valódi kiszolgálókkal: xrdp 0.10.6, FreeRDP sha
 **Működik, kipróbálva**
 
 - RDP: NLA- és TLS-belépés, tanúsítványkérdés, H.264 (szoftveres dekódolás), egér, görgetés, billentyűk, két
-  virtuális monitor, menet közbeni átméretezés, meghajtó-átirányítás mindkét irányban, vágólap (szöveg és kép) mindkét
+  virtuális monitor, átméretezés a telefon elforgatásakor, meghajtó-átirányítás mindkét irányban, vágólap (szöveg és kép) mindkét
   irányban, hang és mikrofon, újracsatlakozás megszakadás után, kapcsolódás SSH-alagúton át.
 - VNC: titkosítatlan (figyelmeztetéssel) és TLS-es kapcsolat, jelszó, egér, billentyűzet, a távoli kép átméretezése,
   újracsatlakozás, figyelmeztetés megváltozott tanúsítványra.
@@ -126,11 +126,11 @@ változatával, helyben futó valódi kiszolgálókkal: xrdp 0.10.6, FreeRDP sha
 
 - **Hardveres H.264-dekódolás:** az emulátor dekóderével jó képet ad, a Xiaomi (Snapdragon) dekóderén nem volt
   próbálható, ezért alapból ki van kapcsolva.
-- **Nyomtató:** az app átadja, de az elérhető kiszolgálók egyike sem küldött nyomatot (az xrdp nem támogatja), így a
-  teljes út Windowszal nincs kipróbálva.
+- **Nyomtató:** az app átadja, és a beérkező PDF-re megnyílik az Android nyomtatási ablaka. Azt viszont, hogy a Windows
+  valóban PDF-et küld-e, nem tudtam ellenőrizni, mert a próbához használt xrdp nem támogatja a nyomtatást.
 - **Távoli asztali átjáró, egyetlen távoli program futtatása, terheléselosztó:** beállítható, a FreeRDP támogatja, de nem volt
   hozzá kiszolgáló.
-- **Wake-on-LAN:** a csomag tartalmát egységteszt ellenőrzi, valódi gépet nem ébresztettem vele.
+- **Wake-on-LAN:** a csomag kimegy, és a tartalma helyes (elfogva ellenőriztem), de valódi gépet nem ébresztettem vele.
 
 **Kimaradt**
 
@@ -145,7 +145,7 @@ változatával, helyben futó valódi kiszolgálókkal: xrdp 0.10.6, FreeRDP sha
 - Valódi Xiaomi 11T Pro: az arm64-es csomag ugyanabból a forrásból készül, mint a kipróbált x86_64-es, de telefonon még
   nem futott. A valós sebesség, az akkumulátorhasználat és a HyperOS háttérkezelése is itt derül ki.
 - Valódi Windows, GNOME és KRdp kiszolgáló.
-- Bluetooth-billentyűzet és -egér, valódi érintőképernyős csippentés (a mozdulatokat egységteszt fedi).
+- Bluetooth-billentyűzet és -egér, valódi érintőképernyő (a többujjas mozdulatokat szimulált érintéssel próbáltam).
 
 ## Fordítás forrásból
 

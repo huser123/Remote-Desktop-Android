@@ -77,7 +77,7 @@ native/    a JNI-kód, a CMake-projekt és a könyvtárfoltok
 | Több monitor | 1–4 egymás melletti virtuális monitor | A telefonnak egy kijelzője van, ezért a monitorok között ugrani lehet, vagy az egészet áttekinteni. |
 | Fájlvágólap | nincs, helyette meghajtó-átirányítás | A távoli gépen „Telefon” meghajtóként látszó mappa másolásra ugyanazt adja, kevesebb hibalehetőséggel. |
 | Nyomtatás | a távoli gép PDF-et ad, azt az Android nyomtatja | Nem kell telefonra való nyomtatóillesztő; a PDF menthető is. |
-| Hang | FreeRDP + OpenSL ES | A FreeRDP Android-kliensének karbantartott megoldása. |
+| Hang | a FreeRDP androidos hanghátterei | Karbantartott, a fő projekt része; lejátszás és mikrofon is megy vele. |
 | OpenSSL | 3.5 LTS, modulok nélkül, saját fordításban | A VNC-jelszóhoz DES kell, ami az OpenSSL 3-ban a „legacy” szolgáltatóban van; ez most a könyvtár része. |
 
 ### Kimaradt, és miért
