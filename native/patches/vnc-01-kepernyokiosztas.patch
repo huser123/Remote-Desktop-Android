@@ -1,0 +1,31 @@
+diff --git a/include/rfb/rfbclient.h b/include/rfb/rfbclient.h
+index bdd157b..447bd9c 100644
+--- a/include/rfb/rfbclient.h
++++ b/include/rfb/rfbclient.h
+@@ -530,6 +530,11 @@ typedef struct _rfbClient {
+         /** Socket transport ops. Set via rfbClientSetSocketOps(); defaults
+          *  to rfbDefaultSocketOps in rfbGetClient(). */
+         const rfbSocketOps *sockOps;
++
++        /** TavAsztal: a kiszolgáló képernyőkiosztása (több monitor). A mezők már
++         *  a gép bájtsorrendjében vannak; index 0..count-1. */
++        void (*GotExtDesktopScreen)(struct _rfbClient* client, int index, int count,
++                                    int x, int y, int w, int h);
+ } rfbClient;
+ 
+ /* cursor.c */
+diff --git a/src/libvncclient/rfbclient.c b/src/libvncclient/rfbclient.c
+index 54d0953..2e6b8c7 100644
+--- a/src/libvncclient/rfbclient.c
++++ b/src/libvncclient/rfbclient.c
+@@ -2247,6 +2247,10 @@ HandleRFBServerMessage(rfbClient* client)
+           if (!ReadFromRFBServer(client, ((char *)&screen), sz_rfbExtDesktopScreen)) {
+             return FALSE;
+           }
++          if (client->GotExtDesktopScreen)
++            client->GotExtDesktopScreen(client, loop, screens,
++                                        rfbClientSwap16IfLE(screen.x), rfbClientSwap16IfLE(screen.y),
++                                        rfbClientSwap16IfLE(screen.width), rfbClientSwap16IfLE(screen.height));
+           if (screen.width && screen.height) {
+             client->screen = screen;
+           } else {

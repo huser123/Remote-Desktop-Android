@@ -1,0 +1,14 @@
+.tools/
+.gradle/
+build/
+local.properties
+*.keystore
+*.jks
+keystore.properties
+artifacts/
+.idea/
+*.iml
+.cxx/
+captures/
+app/src/main/jniLibs/
+kiadas/

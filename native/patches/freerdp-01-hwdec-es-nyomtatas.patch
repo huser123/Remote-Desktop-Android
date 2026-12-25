@@ -1,0 +1,43 @@
+diff --git a/libfreerdp/codec/h264.c b/libfreerdp/codec/h264.c
+index 4aceecb..737079b 100644
+--- a/libfreerdp/codec/h264.c
++++ b/libfreerdp/codec/h264.c
+@@ -1561,9 +1561,21 @@ static BOOL h264_context_init(H264_CONTEXT* h264)
+ 		if (!subsystem || !subsystem->Init)
+ 			break;
+ 
++#ifdef WITH_MEDIACODEC
++		/* TavAsztal: a hardveres (MediaCodec) út kapcsolatonként választható,
++		 * alapból a szoftveres FFmpeg-dekóder fut. */
++		if (subsystem == &g_Subsystem_mediacodec)
++		{
++			const char* hw = getenv("TAVASZTAL_HWDEC");
++			if (!hw || (hw[0] != '1'))
++				continue;
++		}
++#endif
++
+ 		if (subsystem->Init(h264))
+ 		{
+ 			h264->subsystem = subsystem;
++			WLog_Print(h264->log, WLOG_INFO, "H264 backend: %s", subsystem->name);
+ 			return TRUE;
+ 		}
+ 	}
+diff --git a/channels/printer/client/android/printer_android.c b/channels/printer/client/android/printer_android.c
+index dd8686b..555d6e6 100644
+--- a/channels/printer/client/android/printer_android.c
++++ b/channels/printer/client/android/printer_android.c
+@@ -103,8 +103,10 @@ static rdpPrintJob* printer_android_create_printjob(rdpPrinter* printer, UINT32
+ 	aj->printjob.Close = printer_android_close_printjob;
+ 
+ 	time_t t = time(nullptr);
+-	(void)_snprintf(aj->path, sizeof(aj->path), PRINT_OUTPUT_DIR PRINT_OUTPUT_PREFIX "%lld.pdf",
+-	                (long long)t);
++	/* TavAsztal: a nyomtatási kimenet az alkalmazás saját mappájába kerül. */
++	const char* dir = getenv("TAVASZTAL_PRINT_DIR");
++	(void)_snprintf(aj->path, sizeof(aj->path), "%s/" PRINT_OUTPUT_PREFIX "%lld.pdf",
++	                dir ? dir : PRINT_OUTPUT_DIR, (long long)t);
+ 
+ 	aj->file = fopen(aj->path, "wb");
+ 	if (!aj->file)
