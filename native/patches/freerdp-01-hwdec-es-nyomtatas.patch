@@ -25,10 +25,9 @@ index 4aceecb..737079b 100644
  		}
  	}
 diff --git a/channels/printer/client/android/printer_android.c b/channels/printer/client/android/printer_android.c
-index dd8686b..555d6e6 100644
 --- a/channels/printer/client/android/printer_android.c
 +++ b/channels/printer/client/android/printer_android.c
-@@ -103,8 +103,10 @@ static rdpPrintJob* printer_android_create_printjob(rdpPrinter* printer, UINT32
+@@ -103,8 +103,11 @@
  	aj->printjob.Close = printer_android_close_printjob;
  
  	time_t t = time(nullptr);
@@ -36,8 +35,9 @@ index dd8686b..555d6e6 100644
 -	                (long long)t);
 +	/* TavAsztal: a nyomtatási kimenet az alkalmazás saját mappájába kerül. */
 +	const char* dir = getenv("TAVASZTAL_PRINT_DIR");
-+	(void)_snprintf(aj->path, sizeof(aj->path), "%s/" PRINT_OUTPUT_PREFIX "%lld.pdf",
-+	                dir ? dir : PRINT_OUTPUT_DIR, (long long)t);
++	/* A nev is belekerul, hogy tobb egyideju munkamenet nyomatai ne keveredjenek. */
++	(void)_snprintf(aj->path, sizeof(aj->path), "%s/" PRINT_OUTPUT_PREFIX "%lld-%" PRIu32 "-%s.pdf",
++	                dir ? dir : PRINT_OUTPUT_DIR, (long long)t, id, printer->name);
  
  	aj->file = fopen(aj->path, "wb");
  	if (!aj->file)

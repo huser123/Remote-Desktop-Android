@@ -22,12 +22,15 @@ object RdpArgs {
         /** Alagútnál a helyi végpont; a tanúsítvány-ellenőrzés ekkor is a valódi névre szól. */
         endpoint: Pair<String, Int> = p.host to p.port,
         h264Available: Boolean = true,
+        /** Windows-kiosztásazonosító; 0: nem jelentjük be. */
+        keyboardLayout: Int = 0,
+        printerName: String = "TavAsztal",
     ): List<String> = buildList {
         val r = p.rdp
         add("TavAsztal")
         add("/gdi:sw")
         add("/client-hostname:$clientName")
-        add("/v:${endpoint.first}")
+        add("/v:${bracket(endpoint.first)}")
         add("/port:${endpoint.second}")
         if (endpoint.first != p.host) add("/server-name:${p.host}")
         if (login.user.isNotEmpty()) add("/u:${login.user}")
@@ -41,7 +44,8 @@ object RdpArgs {
             add("/scale-device:" + when { size.desktopScale >= 180 -> 180; size.desktopScale >= 140 -> 140; else -> 100 })
         }
         when (r.security) {
-            SecurityMode.AUTO -> Unit
+            // A régi RDP-titkosítás nem igazolja a gépet, és egy közbeékelődő támadó is kikényszeríthetné: csak kézzel választható.
+            SecurityMode.AUTO -> add("/sec:rdp:off")
             SecurityMode.NLA -> add("/sec:nla")
             SecurityMode.TLS -> add("/sec:tls")
             SecurityMode.RDP -> add("/sec:rdp")
@@ -60,7 +64,7 @@ object RdpArgs {
         if (drivePath != null) add("/drive:${tr(R.string.drive_name)},$drivePath")
         add(flag("clipboard", p.clipboard))
         add("/disp")
-        if (r.printer) add("/printer:TavAsztal,Microsoft Print to PDF,default")
+        if (r.printer) add("/printer:$printerName,Microsoft Print to PDF,default")
         when (r.sound) {
             SoundMode.PHONE -> { add("/audio-mode:0"); add("/sound") }
             SoundMode.REMOTE -> add("/audio-mode:1")
@@ -70,7 +74,7 @@ object RdpArgs {
         if (p.autoReconnect) { add("/auto-reconnect"); add("/auto-reconnect-max-retries:10") }
         if (r.gatewayHost.isNotBlank()) add(
             buildString {
-                append("/gateway:g:${r.gatewayHost.trim()}:${r.gatewayPort}")
+                append("/gateway:g:${bracket(r.gatewayHost.trim())}:${r.gatewayPort}")
                 val user = r.gatewayUser.ifBlank { login.user }
                 val domain = if (r.gatewayUser.isBlank()) login.domain else r.gatewayDomain
                 val pass = gatewayPassword ?: if (r.gatewayUser.isBlank()) login.password else ""
@@ -81,13 +85,16 @@ object RdpArgs {
         )
         if (r.loadBalanceInfo.isNotBlank()) add("/load-balance-info:${r.loadBalanceInfo.trim()}")
         add("/timeout:20000")
-        add("/kbd:unicode:on")
+        add("/kbd:" + (if (keyboardLayout != 0) "layout:0x${Integer.toHexString(keyboardLayout)}," else "") + "unicode:on")
         add("/log-level:WARN")
     }
 
     /** "TARTOMÁNY\név" szétbontása, ha külön tartomány nincs megadva. */
     fun splitUser(user: String, domain: String): Pair<String, String> =
         if (domain.isBlank() && '\\' in user) user.substringAfter('\\') to user.substringBefore('\\') else user to domain
+
+    /** Az IPv6-cím kettőspontjait a FreeRDP különben portnak venné. */
+    private fun bracket(host: String) = if (':' in host && !host.startsWith("[")) "[$host]" else host
 
     private fun flag(name: String, on: Boolean) = (if (on) "+" else "-") + name
 

@@ -101,8 +101,8 @@ fun SessionScreen(s: RemoteSession, view: RemoteDesktopView, activity: Activity)
     var size by remember { mutableStateOf(IntSize.Zero) }
     var bar by rememberSaveable { mutableStateOf(false) }
     var keys by rememberSaveable { mutableStateOf(false) }
-    var leaving by remember { mutableStateOf(false) }
-    var showInfo by remember { mutableStateOf(false) }
+    var leaving by remember(s) { mutableStateOf(false) }
+    var showInfo by remember(s) { mutableStateOf(false) }
     var touchMode by remember(s) { mutableStateOf(s.profile.touchMode) }
     val imeOpen = WindowInsets.isImeVisible
     val connected = state == SessionState.Connected
@@ -147,7 +147,7 @@ fun SessionScreen(s: RemoteSession, view: RemoteDesktopView, activity: Activity)
             onTouchMode = {
                 touchMode = if (touchMode == TouchMode.TRACKPAD) TouchMode.DIRECT else TouchMode.TRACKPAD
                 view.touchMode = touchMode
-                app.profiles[s.profile.id]?.let { app.profiles.save(it.copy(touchMode = touchMode)) }
+                app.profiles[s.profile.id]?.let { p -> runCatching { app.profiles.save(p.copy(touchMode = touchMode)) }.onFailure { e -> android.widget.Toast.makeText(activity, e.message, android.widget.Toast.LENGTH_LONG).show() } }
             },
             onFit = {
                 val v = view.viewport
@@ -305,7 +305,7 @@ private val rowKeys = listOf(
     RemoteKey.ESC, RemoteKey.TAB, RemoteKey.LEFT, RemoteKey.UP, RemoteKey.DOWN, RemoteKey.RIGHT, RemoteKey.ENTER, RemoteKey.BACKSPACE,
     RemoteKey.DELETE, RemoteKey.HOME, RemoteKey.END, RemoteKey.PAGE_UP, RemoteKey.PAGE_DOWN, RemoteKey.INSERT,
     RemoteKey.F1, RemoteKey.F2, RemoteKey.F3, RemoteKey.F4, RemoteKey.F5, RemoteKey.F6, RemoteKey.F7, RemoteKey.F8,
-    RemoteKey.F9, RemoteKey.F10, RemoteKey.F11, RemoteKey.F12, RemoteKey.PRINT_SCREEN, RemoteKey.PAUSE, RemoteKey.MENU, RemoteKey.ALT_GR,
+    RemoteKey.F9, RemoteKey.F10, RemoteKey.F11, RemoteKey.F12, RemoteKey.PRINT_SCREEN, RemoteKey.PAUSE, RemoteKey.CAPS_LOCK, RemoteKey.MENU, RemoteKey.ALT_GR,
 )
 
 @Composable

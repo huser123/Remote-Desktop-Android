@@ -24,13 +24,37 @@ class RdpTest {
     @Test fun `alapbeállítások`() {
         val a = args()
         assertTrue(a.containsAll(listOf("/v:gep.pelda", "/port:3389", "/u:anna", "/d:CEG", "/p:ti,to\"k", "/size:1600x720", "/bpp:32", "/sound", "+clipboard", "/auto-reconnect")))
-        assertTrue(a.none { it.startsWith("/sec:") || it.startsWith("/drive") || it.startsWith("/printer") || it == "/microphone" || it.startsWith("/server-name") })
+        assertTrue("a régi, a gépet nem igazoló titkosítás csak kézzel választható", "/sec:rdp:off" in a)
+        assertTrue(a.none { it.startsWith("/drive") || it.startsWith("/printer") || it == "/microphone" || it.startsWith("/server-name") })
         assertFalse("a tanúsítvány-ellenőrzést semmi nem kapcsolhatja ki", a.any { "cert" in it })
     }
 
     @Test fun `alagúton át a tanúsítvány a valódi névre szól`() {
         val a = args(end = "127.0.0.1" to 40001)
         assertTrue(a.containsAll(listOf("/v:127.0.0.1", "/port:40001", "/server-name:gep.pelda")))
+    }
+
+    /** Ha csak az RDP-ág szakad meg, az élő alagúton a FreeRDP maga csatlakozik újra. */
+    @Test fun `alagúton is van automatikus újracsatlakozás`() {
+        assertTrue("/auto-reconnect" in args(Profile(host = "x", sshTunnelId = "ssh"), end = "127.0.0.1" to 40001))
+    }
+
+    @Test fun `újrapróbálni csak hálózati hiba után érdemes`() {
+        for (c in listOf(0x20006, 0x2000D, 0x2001C)) assertTrue("%x".format(c), RdpErrors.isNetwork(c))
+        for (c in listOf(0, 0x1000C, 0x10005, 0x20014, 0x2000B)) assertFalse("%x".format(c), RdpErrors.isNetwork(c))
+    }
+
+    @Test fun `az IPv6-cím nem keveredik a porttal`() {
+        val a = args(Profile(host = "fe80::1", rdp = RdpOptions(gatewayHost = "fd00::2")))
+        assertTrue(a.containsAll(listOf("/v:[fe80::1]", "/port:3389")))
+        assertTrue(a.first { it.startsWith("/gateway") }.startsWith("/gateway:g:[fd00::2]:443"))
+        assertTrue("/v:[fe80::1]" in args(Profile(host = "[fe80::1]")))
+    }
+
+    @Test fun `a kiosztás bejelentése`() {
+        fun kbd(layout: Int) = RdpArgs.build(Profile(host = "x"), login, DisplaySize(800, 600, 100), "t", null, keyboardLayout = layout).single { it.startsWith("/kbd") }
+        assertEquals("/kbd:layout:0x40e,unicode:on", kbd(0x40E))
+        assertEquals("/kbd:unicode:on", kbd(0))
     }
 
     @Test fun `skálázás a legközelebbi eszközértékkel`() {
@@ -77,5 +101,10 @@ class RdpTest {
         assertEquals(DisplaySize(2400, 1080, 200), DisplaySize.of(DisplayOptions(scalePercent = 200, serverScaling = true), 2401, 1081))
         assertEquals(DisplaySize(1364, 768, 100), DisplaySize.of(DisplayOptions(mode = hu.tavasztal.data.ResolutionMode.FIXED, width = 1366, height = 768), 1, 1))
         assertEquals(320, DisplaySize.of(DisplayOptions(), 10, 10).width)
+        // Nagy tábla több monitorral: az Android a 100 MB-nál nagyobb képtől leállna.
+        val d = DisplaySize.of(DisplayOptions(monitors = 4), 3200, 2136)
+        assertTrue("$d", d.width.toLong() * d.height * 4 <= DisplaySize.MAX_PIXELS && DisplaySize.drawable(d.width * 4, d.height))
+        assertEquals("az arány megmarad", 3200.0 / 2136, d.width.toDouble() / d.height, 0.01)
+        assertFalse(DisplaySize.drawable(8192, 8192))
     }
 }

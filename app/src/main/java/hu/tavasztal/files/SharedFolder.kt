@@ -29,8 +29,19 @@ object SharedFolder {
     fun safeName(raw: String): String {
         val base = raw.substringAfterLast('/').substringAfterLast('\\')
         val clean = base.map { if (it.code < 32 || it in "<>:\"|?*") '_' else it }.joinToString("").trim().trimEnd('.')
-        return clean.take(150).ifBlank { tr(R.string.file_default) }.let { if (it == "." || it == "..") tr(R.string.file_default) else it }
+        return shorten(clean).ifBlank { tr(R.string.file_default) }.let { if (it == "." || it == "..") tr(R.string.file_default) else it }
     }
+
+    /** Egy fájlnév legfeljebb 255 bájt; marad hely a sorszámnak és az ideiglenes végződésnek. A kiterjesztés megmarad. */
+    private fun shorten(name: String): String {
+        if (name.toByteArray().size <= MAX_NAME) return name
+        val ext = name.substringAfterLast('.', "").takeIf { it.length in 1..12 }?.let { ".$it" }.orEmpty()
+        var stem = name.dropLast(ext.length)
+        while ((stem + ext).toByteArray().size > MAX_NAME) stem = stem.dropLast(if (stem.last().isLowSurrogate()) 2 else 1)
+        return stem.trim() + ext
+    }
+
+    private const val MAX_NAME = 200
 
     /** "kép.png" → "kép (2).png", ha már van ilyen. */
     fun freeName(dir: File, name: String): File {

@@ -29,7 +29,8 @@ class App : Application(), SessionServices {
     override val ssh by lazy {
         SshConnector(trust, object : SshConnector.SecretReader {
             override fun get(id: String, kind: SecretStore.Kind) = secrets.get(id, kind)
-            override fun put(id: String, kind: SecretStore.Kind, value: String?) = secrets.put(id, kind, value)
+            override fun put(id: String, kind: SecretStore.Kind, value: String?) { secrets.put(id, kind, value) }
+            override fun user(id: String, name: String) = profiles.rememberLogin(id, name)
         })
     }
     val settings by lazy { AppSettings(this) }

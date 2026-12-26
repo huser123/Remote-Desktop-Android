@@ -369,7 +369,7 @@
     <string name="rdp_err_unreachable">The computer cannot be reached. Is it switched on, with Remote Desktop enabled?</string>
     <string name="rdp_err_negotiation">The RDP connection could not be set up. Try another resolution or color depth.</string>
     <string name="rdp_err_tls">The TLS connection could not be established, or you did not accept the certificate.</string>
-    <string name="rdp_err_security_mode">No security mode in common. Select Automatic under Encryption in the connection settings.</string>
+    <string name="rdp_err_security_mode">No security mode in common. Under Encryption select Automatic, or, if this is an old computer that only supports the legacy RDP encryption, select RDP.</string>
     <string name="rdp_err_lost_connecting">The network connection was lost while connecting.</string>
     <string name="rdp_err_password_expired">The password has expired; change it at the computer first.</string>
     <string name="rdp_err_no_dc">The domain controller cannot be reached.</string>
@@ -463,4 +463,12 @@
         <item quantity="one">%1$d active connection</item>
         <item quantity="other">%1$d active connections</item>
     </plurals>
+    <string name="paste_failed">“%1$s” was not typed: the remote computer did not accept it through the clipboard.</string>
+    <string name="needs_clipboard">This computer only accepts emoji and some special characters through the clipboard. Turn on clipboard sharing for this connection.</string>
+    <string name="vnc_downgrade">This computer used to identify itself with a certificate, but now it does not. It may be an impostor, so the password was not sent. If you changed the server settings yourself, remove its fingerprint under Settings → Trusted computers.</string>
+    <string name="err_pixels">At most %1$d megapixels</string>
+    <string name="picture_too_large">The remote desktop is too large to show (%1$d × %2$d). Choose a smaller resolution.</string>
+    <string name="clipboard_cut">The text copied on the remote computer is too long; only the beginning was placed on the phone’s clipboard.</string>
+    <string name="upload_kept_part">The old file was replaced, but the new one could not be renamed. The full content is on the server as %1$s.</string>
+    <string name="stop_transfer">Stop transfer</string>
 </resources>

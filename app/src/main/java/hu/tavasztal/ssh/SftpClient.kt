@@ -74,17 +74,21 @@ class SftpClient(private val session: Session) : AutoCloseable {
 
     /** Előbb ideiglenes névre ír, és csak teljes átvitel után nevezi át, hogy megszakadva ne maradjon csonka fájl. */
     fun upload(input: InputStream, target: String, progress: (Long) -> Boolean) {
-        val tmp = "$target.tavasztal-resz"
+        val tmp = partName(target)
         val ch = open()
+        var replaced = false
         try {
             try {
                 ch.put(input, quote(tmp), Monitor(progress), ChannelSftp.OVERWRITE)
                 if (!progress(-1)) throw IOException(tr(R.string.interrupted))
                 try { ch.rename(quote(tmp), quote(target)) } catch (_: SftpException) {
                     ch.rm(quote(target)) // régi kiszolgáló: létező célra nem nevez át
+                    replaced = true
                     ch.rename(quote(tmp), quote(target))
                 }
             } catch (e: Exception) {
+                // A régi fájl már nincs meg: innentől az ideiglenes az egyetlen példány, azt nem szabad törölni.
+                if (replaced) throw IOException(tr(R.string.upload_kept_part, tmp.substringAfterLast('/')), e)
                 runCatching { ch.rm(quote(tmp)) }
                 throw if (e is SftpException) IOException(describe(e)) else e
             }
@@ -112,6 +116,13 @@ class SftpClient(private val session: Session) : AutoCloseable {
     }
 
     companion object {
+        /** A legtöbb fájlrendszeren egy név legfeljebb 255 bájt. */
+        internal fun partName(target: String): String {
+            val name = target.substringAfterLast('/')
+            val short = if (name.toByteArray().size <= 230) name else name.take(40) + "-" + Integer.toHexString(name.hashCode())
+            return target.dropLast(name.length) + short + ".tavasztal-resz"
+        }
+
         fun join(dir: String, name: String) = if (dir.endsWith("/")) dir + name else "$dir/$name"
         fun parent(path: String): String = path.trimEnd('/').substringBeforeLast('/', "").ifEmpty { "/" }
 

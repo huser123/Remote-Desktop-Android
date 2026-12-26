@@ -1,11 +1,13 @@
 package hu.tavasztal.session
 
+import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.net.wifi.WifiManager
 import android.os.Build
@@ -14,6 +16,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import hu.tavasztal.App
 import hu.tavasztal.R
+import hu.tavasztal.data.Protocol
 import hu.tavasztal.tr
 import hu.tavasztal.trn
 import hu.tavasztal.ui.MainActivity
@@ -51,6 +54,7 @@ class SessionService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) App.of(this).sessions.stopAll()
+        else if (intent?.action == ACTION_STOP_TRANSFER) App.of(this).sessions.stopTransfer?.invoke()
         else App.of(this).sessions.let { m -> show(m.sessions.value.values.filter { it.active }, m.transfer.value) }
         return START_NOT_STICKY
     }
@@ -68,8 +72,14 @@ class SessionService : Service() {
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setContentIntent(PendingIntent.getActivity(this, 0, open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), flags))
             .apply { if (live.isNotEmpty()) addAction(0, tr(R.string.disconnect), PendingIntent.getService(this@SessionService, 1, Intent(this@SessionService, SessionService::class.java).setAction(ACTION_STOP), flags)) }
+            .apply { if (transfer != null) addAction(0, tr(R.string.stop_transfer), PendingIntent.getService(this@SessionService, 2, Intent(this@SessionService, SessionService::class.java).setAction(ACTION_STOP_TRANSFER), flags)) }
             .build()
-        ServiceCompat.startForeground(this, 1, n, if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0)
+        val base = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
+        // Android 11-től a háttérben csak külön jelölt szolgáltatás mellett szól a mikrofon. A jelölést a rendszer háttérből indítva megtagadhatja.
+        val mic = Build.VERSION.SDK_INT >= 30 && live.any { it.profile.protocol == Protocol.RDP && it.profile.rdp.microphone } &&
+            checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        if (mic) try { return ServiceCompat.startForeground(this, 1, n, base or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE) } catch (_: SecurityException) { }
+        ServiceCompat.startForeground(this, 1, n, base)
     }
 
     override fun onDestroy() {
@@ -81,5 +91,6 @@ class SessionService : Service() {
     companion object {
         private const val CHANNEL = "kapcsolat"
         private const val ACTION_STOP = "hu.tavasztal.BONTAS"
+        private const val ACTION_STOP_TRANSFER = "hu.tavasztal.ATVITEL_VEGE"
     }
 }

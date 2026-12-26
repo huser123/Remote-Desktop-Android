@@ -118,8 +118,7 @@ fun ConnectionList(nav: Nav, snack: SnackbarHostState, say: (String) -> Unit) {
                         DropdownMenuItem({ Text(tr(R.string.duplicate)) }, {
                             close()
                             val copy = p.copy(id = UUID.randomUUID().toString(), name = tr(R.string.copy_name, p.title), lastUsed = 0)
-                            app.profiles.save(copy)
-                            say(tr(R.string.duplicate_done))
+                            say(runCatching { app.profiles.save(copy) }.fold({ tr(R.string.duplicate_done) }, { it.message.orEmpty() }))
                         })
                         if (live[p.id]?.active == true) DropdownMenuItem({ Text(tr(R.string.disconnect)) }, { close(); live[p.id]?.stop() })
                         DropdownMenuItem({ Text(tr(R.string.delete), color = MaterialTheme.colorScheme.error) }, { close(); deleting = p })
@@ -135,7 +134,11 @@ fun ConnectionList(nav: Nav, snack: SnackbarHostState, say: (String) -> Unit) {
             onDismissRequest = { deleting = null },
             title = { Text(tr(R.string.delete_connection_title)) },
             text = { Text(tr(R.string.delete_connection_text, p.title, p.address)) },
-            confirmButton = { TextButton({ live[p.id]?.stop(); app.secrets.deleteAll(p.id); app.profiles.delete(p.id); deleting = null }) { Text(tr(R.string.delete), color = MaterialTheme.colorScheme.error) } },
+            confirmButton = { TextButton({ 
+                deleting = null
+                live[p.id]?.let { if (it.active) it.stop() else app.sessions.forget(p.id) }
+                runCatching { app.profiles.delete(p.id) }.fold({ app.secrets.deleteAll(p.id) }, { say(it.message.orEmpty()) })
+             }) { Text(tr(R.string.delete), color = MaterialTheme.colorScheme.error) } },
             dismissButton = { TextButton({ deleting = null }) { Text(tr(R.string.cancel)) } },
         )
     }

@@ -14,7 +14,7 @@ telepíthető. A protokollválasztás és a döntések indoklása: [`TERV.md`](T
 
 ## Telepítés a telefonra
 
-1. Másold a telefonra a `kiadas/TavAsztal-1.1.0-arm64-v8a.apk` fájlt (USB-n, vagy bármilyen fájlküldővel). A `kiadas`
+1. Másold a telefonra a `kiadas/TavAsztal-1.1.1-arm64-v8a.apk` fájlt (USB-n, vagy bármilyen fájlküldővel). A `kiadas`
    mappa nem része a git-repónak. A korábbi változatra rátelepíthető, a mentett kapcsolatok megmaradnak.
 2. Nyisd meg a **Fájlkezelőben**. Az első alkalommal engedélyezd, hogy a Fájlkezelő ismeretlen appot telepíthessen,
    majd lépj vissza, és koppints a **Telepítés** gombra. A Xiaomi biztonsági ellenőrzése figyelmeztethet, mert az app
@@ -23,7 +23,7 @@ telepíthető. A protokollválasztás és a döntések indoklása: [`TERV.md`](T
 4. MIUI/HyperOS alatt a rendszer hajlamos leállítani a háttérben futó appokat. Ha a kapcsolat alkalmazásváltáskor
    megszakad: **Beállítások → Alkalmazások → TávAsztal → Akkumulátorkímélő → Nincs korlátozás**.
 
-Számítógépről, bekapcsolt USB-hibakereséssel: `adb install kiadas/TavAsztal-1.1.0-arm64-v8a.apk` (Xiaomin ehhez a
+Számítógépről, bekapcsolt USB-hibakereséssel: `adb install kiadas/TavAsztal-1.1.1-arm64-v8a.apk` (Xiaomin ehhez a
 fejlesztői beállításokban a „Telepítés USB-n keresztül” is kell).
 
 ## A távoli gép előkészítése
@@ -74,7 +74,8 @@ megjegyzi. Ha később más jelentkezik ugyanazon a címen, piros figyelmezteté
 A felső kis fül nyitja: billentyűzet, speciális billentyűk (Esc, Tab, Ctrl, Alt, Win, nyilak, F1–F12 stb.),
 trackpad/közvetlen váltás, teljes kép, monitorok, további műveletek, kilépés. A módosító billentyűk egy koppintásra a
 következő leütésig, kettőre tartósan bekapcsolva maradnak. A további műveletek között gyorsbillentyűk (pl.
-Ctrl+Alt+Del), a vágólap begépelése és a kapcsolat adatai vannak. Bluetooth-billentyűzet és -egér is használható.
+Ctrl+Alt+Del), a vágólap begépelése és a kapcsolat adatai vannak. Bluetooth-billentyűzet és -egér is használható; a
+Caps Lockot és a Num Lockot ilyenkor a telefon kezeli, a távoli gép zárjait a speciális billentyűk Caps gombja kapcsolja.
 
 A telefon Vissza gombja kilépés előtt rákérdez. Ha csak másik appra váltasz, a munkamenet az értesítéssel együtt
 tovább él.
@@ -111,11 +112,41 @@ tovább él.
 | Hibás vagy szaggató kép | A szerkesztőben kapcsold ki a hardveres dekódolást, majd ha kell, a H.264-et; vagy válaszd a **Lassú hálózat** minőséget. |
 | Túl apró minden | Kijelző → Méretarány, például 200%. |
 | Az xrdp fekete képet ad | Ugyanaz a felhasználó a gépnél is be van jelentkezve; jelentkeztesd ki, vagy használj KRdp-t, GNOME-ot. |
-| Csak nagybetű, számok helyett jelek jönnek | A távoli gépen beragadt a Shift. Az 1.1.0-s változat ezt magától feloldja, amikor gépelni kezdesz. Ha közben valaki a távoli gépnél tényleg nyomva tartja a Shiftet, azt csak ott lehet elengedni. |
-| Csak furcsa jelek jönnek (AltGr), vagy a betűk menüt nyitnak (Alt, Win) | Ezeket az app nem oldja fel magától, mert a puszta Alt vagy Win menüt nyitna. A speciális billentyűk sorában koppints az AltGr-re, illetve az Alt vagy a Win után egy nyílra. |
+| Számok helyett jelek jönnek, vagy a betűk menüt nyitnak | A távoli gépen beragadt egy módosító (Shift, Ctrl, Alt, AltGr vagy Win). Az app ezt gépelés előtt magától feloldja. Ha valaki a távoli gépnél tényleg nyomva tartja a gombot, azt csak ott lehet elengedni. |
+| Csak a kis- és nagybetűk cserélődnek fel | A távoli gépen be van kapcsolva a Caps Lock. A speciális billentyűk sorában koppints a **Caps** gombra. |
+| Az emodzsi nem íródik be, és az app üzenetet ad | KRdp-n és xrdp-n az emodzsi a távoli vágólapon át megy, ezért a kapcsolat beállításainál a vágólapnak bekapcsolva kell lennie. |
 | Régi Windows nem enged be | Biztonság és teljesítmény → Titkosítás: TLS. |
 
 ## Változások
+
+### 1.1.1 (2026. december 26.)
+
+**Az 1.1.0 ismert korlátai**
+
+- **Beragadt Alt, AltGr és Win:** ugyanúgy magától feloldódik, mint a Shift és a Ctrl (gépelés előtt, új kapcsolat vagy
+  alkalmazásváltás után, illetve 10 másodperc szünetet követően), RDP-n és VNC-n is. A magában leütött Alt a menüsorra
+  ugrana, a Win a Start menüt nyitná, ezért a feloldás közben a Ctrl is leütődik: így egyik sem számít magányosnak.
+- **Pause gomb RDP-n:** az app hibás kódot küldött. A KRdp és a Windows/xrdp mást vár; most mindkettő a sajátját kapja.
+- **Emodzsi KRdp-n:** az app helyesen küldte, a KRdp vágja ketté a 16 bitnél hosszabb jeleket (`a😀b` helyett `a��b`). Az
+  app ezeket mostantól a távoli vágólapon át illeszti be, majd visszateszi az eredeti tartalmat. Ugyanígy megy át xrdp-n az
+  a jel, amely a munkamenet kiosztásában nincs benne; ezek korábban nyomtalanul elvesztek.
+
+**Az átvizsgálás közben talált és javított hibák**
+
+- Billentyűzet: magyar gépen a Ctrl+Z-ből Ctrl+Y lett RDP-n; VNC-n a nagybetű utáni `ő`, `ű` nagybetűként jött (a TigerVNC
+  a Caps Lockot kapcsolta be); külső billentyűzeten a Caps Lock kiütötte önmagát, a számbillentyűzet tizedespontja törölt,
+  a Ctrl+számbillentyűzet-plusz elveszett, a halott ékezetek nem működtek.
+- Kapcsolat: SSH-alagúton át az RDP nem csatlakozott újra; a kapcsolódás közben elforgatott telefon mérete elveszett; az
+  újracsatlakozás alatti koppintások utólag, egyszerre játszódtak le; IPv6-cím; a „Mégse” késése; végtelen próbálkozás, ha a
+  VNC-kiszolgáló sok hibás jelszó után tiltott; a megjegyzett jelszóhoz a kérdésnél megadott név nem mentődött.
+- Biztonság: az automatikus RDP-védelem már nem fogad el régi, a gépet nem igazoló titkosítást; a VNC nem küld jelszót
+  olyan gépnek, amely korábban tanúsítvánnyal igazolta magát, most viszont nem; zárolt appból sem billentyű, sem vágólap nem
+  jut a távoli gépre.
+- Fájlok: a kapcsolatból kilépve vagy az appot bezárva a futó SFTP-átvitel végigmegy (az értesítésből leállítható); két
+  gyors váltásnál rossz gép listája jelenhetett meg; azonos nevű fájlok felülírták egymást; túl hosszú nevek.
+- Összeomlás: nagyon nagy távoli vágólap vagy kép, ismétlődő kapcsolat az importált fájlban, betelt tárhely.
+- Egyéb: a zárolás nem dobja el a félbehagyott szerkesztést; a mikrofon háttérben is szól; több egyidejű munkamenet nyomatai
+  nem keverednek; háromujjas mozdulat ugrása.
 
 ### 1.1.0 (2026. december 25.)
 
@@ -133,39 +164,46 @@ Az első kiadás.
 
 ## Mi működik, mi nem
 
-Kipróbálva Android 14-es emulátoron, a kiadási (R8-cal tömörített) csomaggal vagy ugyanennek a kódnak a hibakereső
-változatával, helyben futó valódi kiszolgálókkal: xrdp 0.10.6, FreeRDP shadow (NLA), KRdp (KWin 6.8.2), TigerVNC
-Xvnc, OpenSSH. Az 1.1.0-ban a változásokat próbáltam újra a kiadási csomaggal: gépelés KRdp-n és VNC-n, nyelvváltás,
-frissítés az 1.0.0-ról; a többi próba az 1.0.0-val készült.
+Kipróbálva Android 14-es emulátoron, helyben futó valódi kiszolgálókkal: KRdp és KWin 6.8.2, xrdp 0.10.6, FreeRDP shadow
+(NLA), TigerVNC Xvnc 1.16.2, OpenSSH. Az 1.1.1-ben a billentyűzetet, a vágólapot, az újracsatlakozást, az elforgatást, az
+SFTP-feltöltést, a zárolást és a frissítést próbáltam újra, a kiadási (R8-cal tömörített) csomaggal; a többi próba az
+1.0.0-val készült.
 
 **Működik, kipróbálva**
 
 - RDP: NLA- és TLS-belépés, tanúsítványkérdés, H.264 (szoftveres dekódolás), egér, görgetés, billentyűk, két
-  virtuális monitor, átméretezés a telefon elforgatásakor, meghajtó-átirányítás mindkét irányban, vágólap (szöveg és kép) mindkét
-  irányban, hang és mikrofon, újracsatlakozás megszakadás után, kapcsolódás SSH-alagúton át.
-- Beragadt Shift feloldása: a KRdp-n beragasztott Shift mellett az `a b 1 2` koppintásokból az 1.0.0-val `AB'"` lett, az
-  1.1.0-val `ab12`; munkamenet közben beragadt Shiftnél és VNC-n is helyes. A szándékos nagybetű megmarad.
-- Nyelv: angol, magyar és német rendszernyelvvel, kézi választással és újraindítással; a frissítés után a mentett
-  kapcsolatok és a jelszó megmaradtak.
+  virtuális monitor, átméretezés a telefon elforgatásakor (kapcsolódás közben is), meghajtó-átirányítás mindkét irányban,
+  vágólap (szöveg és kép) mindkét irányban, hang és mikrofon, kapcsolódás SSH-alagúton át, újracsatlakozás megszakadás után
+  (alagúttal is, akár az SSH, akár csak az RDP-ág szakad meg).
+- Beragadt módosítók: a távoli gépen beragasztott Alt, AltGr és Win mellett az 1.1.0 szövege elromlott vagy el sem jutott, az
+  1.1.1-é hibátlan KRdp-n és TigerVNC-n, menü és Start menü nyílása nélkül. xrdp-n a Shift, Ctrl, Alt, Win és AltGr
+  feloldását külön kliensből mértem.
+- Pause: KRdp-n, xrdp-n és VNC-n is megérkezik. Ctrl+Z, Ctrl+Y, Ctrl+A, Ctrl+X magyar kiosztással is a helyén van.
+- Emodzsi: KRdp-n (szövegmezőben és Konsole-ban), xrdp-n és VNC-n; összetett emodzsik, zászlók, gyors gépelés közben is
+  sorrendben, utána az eredeti vágólap visszakerül.
+- Nyelv: angol, magyar és német rendszernyelvvel, kézi választással és újraindítással; frissítés után a mentett
+  kapcsolatok és a jelszó megmaradnak (1.0.0-ról és 1.1.0-ról is).
 - VNC: titkosítatlan (figyelmeztetéssel) és TLS-es kapcsolat, jelszó, egér, billentyűzet, a távoli kép átméretezése,
-  újracsatlakozás, figyelmeztetés megváltozott tanúsítványra.
+  újracsatlakozás, figyelmeztetés megváltozott vagy hiányzó tanúsítványra.
 - SFTP: belépés jelszóval és jelmondatos kulccsal, listázás, le- és feltöltés, mappa letöltése, névütközés kezelése,
-  új mappa, átnevezés, törlés, feltöltés más app Megosztás menüjéből.
+  új mappa, átnevezés, törlés, feltöltés más app Megosztás menüjéből, az app bezárása után is.
 - Kapcsolatkezelés: felvétel, szerkesztés, próba, export és import; titkosított jelszótárolás; alkalmazászár;
   háttérben futó munkamenet értesítéssel.
 
-**Részleges vagy kísérleti**
+**Bizonyítottan külső korlátok**
 
-- **Hardveres H.264-dekódolás:** az emulátor dekóderével jó képet ad, a Xiaomi (Snapdragon) dekóderén nem volt
-  próbálható, ezért alapból ki van kapcsolva.
-- **Nyomtató:** az app átadja, és a beérkező PDF-re megnyílik az Android nyomtatási ablaka. Azt viszont, hogy a Windows
-  valóban PDF-et küld-e, nem tudtam ellenőrizni, mert a próbához használt xrdp nem támogatja a nyomtatást.
-- **Távoli asztali átjáró, egyetlen távoli program futtatása, terheléselosztó:** beállítható, a FreeRDP támogatja, de nem volt
-  hozzá kiszolgáló.
-- **Wake-on-LAN:** a csomag kimegy, és a tartalma helyes (elfogva ellenőriztem), de valódi gépet nem ébresztettem vele.
-
-- **Emoji KRdp-n:** RDP-n a KRdp hibásan jeleníti meg; ez a kiszolgáló oldalán dől el. Az ékezetes betűk jók.
-- **Pause billentyű RDP-n:** a kódja nem jut át helyesen, a gomb nem csinál semmit.
+- **A KRdp és az emodzsi:** a kiszolgáló a Unicode-eseményeket 16 bites egységenként alakítja át
+  (`InputHandler::unicodeKeyboardEvent`), ezért a párban küldött jelekből két hibás karakter lesz. Az app helyesen küldi:
+  egy külön, csak ezt a két eseményt elküldő FreeRDP-klienssel is ugyanez az eredmény. Az app a vágólapon át megkerüli;
+  ha a kapcsolatnál a vágólap ki van kapcsolva, a jelet nem lehet átküldeni, és az app ezt jelzi.
+- **Vágólap beillesztés után:** az app a szöveget vagy képet teszi vissza. Ha a távoli vágólapon formázott szöveg volt,
+  abból a sima szöveg marad. Olyan terminálban (pl. xterm), ahol a Shift+Insert nem a vágólapot, hanem a kijelölést illeszti
+  be, az emodzsi nem jelenik meg.
+- **Caps Lock a távoli gépen:** a KRdp nem jelzi az állapotát, és a karaktereket is felcseréli tőle, ezért az app nem
+  tudja magától észrevenni. A **Caps** gomb kikapcsolja.
+- **PrtSc KDE-n:** a gomb megérkezik, de a Plasma maga használja: a képernyőfotó-programot nyitja meg.
+- **Halvány színes szegély xrdp-n:** H.264 nélkül a kép jobb és alsó szélén az xrdp RemoteFX-kódolója hagyja; a FreeRDP
+  asztali kliensében ugyanígy látszik.
 
 **Kimaradt**
 
@@ -177,11 +215,21 @@ frissítés az 1.0.0-ról; a többi próba az 1.0.0-val készült.
 
 **Nem volt kipróbálható**
 
-- Az 1.1.0-s változat valódi telefonon: az 1.0.0 egy Xiaomi 11T Pro telefonon már futott és kapcsolódott, az ottani hiba
-  javítását viszont csak emulátoron, az x86_64-es csomaggal tudtam ellenőrizni. A valós sebességről, az
-  akkumulátorhasználatról és a HyperOS háttérkezeléséről nincs adat.
-- Valódi Windows és GNOME kiszolgáló.
-- Bluetooth-billentyűzet és -egér, valódi érintőképernyő (a többujjas mozdulatokat szimulált érintéssel próbáltam).
+Ezekről nem tudok hibát, de eszköz vagy kiszolgáló híján nem is igazoltam őket:
+
+- Az 1.1.1-es változat valódi telefonon: az 1.0.0 egy Xiaomi 11T Pro telefonon már futott és kapcsolódott. A valós
+  sebességről, az akkumulátorhasználatról és a HyperOS háttérkezeléséről nincs adat.
+- Valódi Windows és GNOME kiszolgáló. A Pause és a módosítók ottani kezelése a protokoll-leíráson, illetve a GNOME
+  forrásán alapul.
+- Bluetooth-billentyűzet és -egér (a billentyűzetet az emulátor hardveres billentyűzetével próbáltam), valódi érintőképernyő
+  (a többujjas mozdulatokat szimulált érintéssel próbáltam).
+- Hardveres H.264-dekódolás a Snapdragon dekóderén: az emulátoréval jó képet ad, de alapból ki van kapcsolva.
+- Nyomtatás végig: az app a nyomtatót átadja, és a beérkező PDF-re megnyílik az Android nyomtatási ablaka, de a próbához
+  használt xrdp nem támogatja a nyomtatást.
+- Az 1.1.1 néhány javítása, amelyet csak kódból vagy egységteszttel ellenőriztem: IPv6-cím, betelt tárhely, két egyidejű
+  munkamenet nyomtatója, mikrofon a háttérben, halott ékezetek külső billentyűzeten.
+- Távoli asztali átjáró, egyetlen távoli program futtatása, terheléselosztó: beállítható, a FreeRDP támogatja.
+- Wake-on-LAN valódi gépen: a csomag kimegy, és a tartalma helyes (elfogva ellenőriztem).
 
 ## Fordítás forrásból
 

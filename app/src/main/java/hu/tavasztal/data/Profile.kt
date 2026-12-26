@@ -2,6 +2,7 @@ package hu.tavasztal.data
 
 import androidx.annotation.StringRes
 import hu.tavasztal.R
+import hu.tavasztal.session.DisplaySize
 import hu.tavasztal.tr
 import java.util.UUID
 import kotlinx.serialization.Serializable
@@ -135,6 +136,15 @@ data class Profile(
     val title: String get() = name.ifBlank { host }
     val address: String get() = if (':' in host) "[$host]:$port" else "$host:$port"
 
+    /** A tartományon kívüli számok helyén az alapérték. */
+    fun repaired(): Profile = copy(
+        port = port.takeIf { it in 1..65535 } ?: protocol.defaultPort,
+        sshTunnelId = sshTunnelId.takeIf { it != id },
+        display = display.copy(width = display.width.coerceIn(200, 8192), height = display.height.coerceIn(200, 8192), monitors = display.monitors.coerceIn(1, 4)),
+        rdp = if (rdp.gatewayPort in 1..65535) rdp else rdp.copy(gatewayPort = 443),
+        wol = if (wol.port in 1..65535) wol else wol.copy(port = 9),
+    )
+
     /** Mező → hibaüzenet; üres, ha menthető. */
     fun validate(): Map<String, String> = buildMap {
         if (host.isBlank()) put("host", tr(R.string.err_host))
@@ -143,6 +153,7 @@ data class Profile(
         if (display.mode == ResolutionMode.FIXED) {
             if (display.width !in 200..8192) put("width", "200–8192")
             if (display.height !in 200..8192) put("height", "200–8192")
+            if (display.width.toLong() * display.height * display.monitors > DisplaySize.MAX_PIXELS) put("height", tr(R.string.err_pixels, DisplaySize.MAX_PIXELS / 1_000_000))
         }
         if (wol.mac.isNotBlank() && hu.tavasztal.net.WakeOnLan.parseMac(wol.mac) == null) put("mac", tr(R.string.err_mac))
         if (wol.port !in 1..65535) put("wolPort", "1–65535")

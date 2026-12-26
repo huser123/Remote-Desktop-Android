@@ -508,12 +508,21 @@ JNI(void, nativeDestroy)(JNIEnv* env, jclass cls, jlong h)
 
 JNI(jboolean, nativePointer)(JNIEnv* env, jclass cls, jlong h, jint x, jint y, jint buttons)
 {
-	return SendPointerEvent(((vnc_t*)(intptr_t)h)->c, x, y, buttons) ? JNI_TRUE : JNI_FALSE;
+	/* a zár nélkül TLS-en beékelődhetne egy több részletben küldött vágólap- vagy méretüzenetbe */
+	vnc_t* v = (vnc_t*)(intptr_t)h;
+	pthread_mutex_lock(&v->wlock);
+	const rfbBool ok = SendPointerEvent(v->c, x, y, buttons);
+	pthread_mutex_unlock(&v->wlock);
+	return ok ? JNI_TRUE : JNI_FALSE;
 }
 
 JNI(jboolean, nativeKey)(JNIEnv* env, jclass cls, jlong h, jint keysym, jboolean down)
 {
-	return SendKeyEvent(((vnc_t*)(intptr_t)h)->c, (uint32_t)keysym, down) ? JNI_TRUE : JNI_FALSE;
+	vnc_t* v = (vnc_t*)(intptr_t)h;
+	pthread_mutex_lock(&v->wlock);
+	const rfbBool ok = SendKeyEvent(v->c, (uint32_t)keysym, down);
+	pthread_mutex_unlock(&v->wlock);
+	return ok ? JNI_TRUE : JNI_FALSE;
 }
 
 /* Csak a hálózati szálról. Bővített (UTF-8) vágólap, ha a kiszolgáló tudja, különben Latin-1. */

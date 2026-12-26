@@ -368,7 +368,7 @@
     <string name="rdp_err_unreachable">A gép nem érhető el. Be van kapcsolva, és engedélyezett rajta a Távoli asztal?</string>
     <string name="rdp_err_negotiation">Az RDP-kapcsolat felépítése nem sikerült. Próbálj más felbontást vagy színmélységet.</string>
     <string name="rdp_err_tls">A TLS-kapcsolat nem jött létre, vagy a tanúsítványt nem fogadtad el.</string>
-    <string name="rdp_err_security_mode">Nincs közös biztonsági mód. A profil Biztonság beállításánál válaszd az Automatikust.</string>
+    <string name="rdp_err_security_mode">Nincs közös biztonsági mód. A profil Titkosítás beállításánál válaszd az Automatikust, vagy ha a gép régi, és csak a hagyományos RDP-titkosítást tudja, az RDP-t.</string>
     <string name="rdp_err_lost_connecting">A hálózati kapcsolat megszakadt a kapcsolódás közben.</string>
     <string name="rdp_err_password_expired">A jelszó lejárt; előbb a gépnél kell megváltoztatni.</string>
     <string name="rdp_err_no_dc">A tartományvezérlő nem érhető el.</string>
@@ -379,7 +379,7 @@
     <string name="rdp_err_account_expired">A fiók lejárt.</string>
     <string name="rdp_err_no_answer">A távoli gép nem válaszolt időben.</string>
     <string name="rdp_err_booting">A távoli gép még indul, próbáld újra kicsit később.</string>
-    <string name="rdp_err_needs_nla">A távoli gép NLA-t követel. A profil Biztonság beállításánál válaszd az Automatikust.</string>
+    <string name="rdp_err_needs_nla">A távoli gép NLA-t követel. A profil Titkosítás beállításánál válaszd az Automatikust.</string>
     <string name="rdp_err_no_ntlm">A távoli gép nem engedi az NTLM-hitelesítést.</string>
     <string name="rdp_err_other">A kapcsolat megszakadt: %1$s</string>
     <string name="vnc_lib_failed">A VNC-könyvtár nem indult el.</string>
@@ -462,4 +462,12 @@
         <item quantity="one">%1$d aktív kapcsolat</item>
         <item quantity="other">%1$d aktív kapcsolat</item>
     </plurals>
+    <string name="paste_failed">„%1$s” nem íródott be: a távoli gép nem vette át a vágólapon.</string>
+    <string name="needs_clipboard">Ez a gép az emodzsikat és néhány különleges jelet csak vágólapon át fogadja. Kapcsold be a kapcsolatnál a közös vágólapot.</string>
+    <string name="vnc_downgrade">Ez a gép korábban tanúsítvánnyal igazolta magát, most viszont nem. Lehet, hogy más áll a helyén, ezért a jelszót nem küldtük el. Ha te változtattad meg a kiszolgáló beállítását, töröld az ujjlenyomatát a Beállítások megbízható gépei között.</string>
+    <string name="err_pixels">Legfeljebb %1$d megapixel</string>
+    <string name="picture_too_large">A távoli asztal túl nagy a megjelenítéshez (%1$d × %2$d). Válassz kisebb felbontást.</string>
+    <string name="clipboard_cut">A távoli gépen másolt szöveg túl hosszú, ezért csak az eleje került a telefon vágólapjára.</string>
+    <string name="upload_kept_part">A régi fájl helyére lépő új fájlt nem sikerült átnevezni. A teljes tartalma megvan a kiszolgálón ezen a néven: %1$s</string>
+    <string name="stop_transfer">Átvitel leállítása</string>
 </resources>

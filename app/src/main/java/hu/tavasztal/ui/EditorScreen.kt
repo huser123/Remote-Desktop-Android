@@ -124,7 +124,7 @@ fun EditorScreen(id: String?, nav: Nav, snack: SnackbarHostState, say: (String) 
         key?.let { app.secrets.put(clean.id, Kind.SSH_KEY, it); app.secrets.put(clean.id, Kind.SSH_PASSPHRASE, passphrase) }
         if (key == null && passphrase.isNotEmpty()) app.secrets.put(clean.id, Kind.SSH_PASSPHRASE, passphrase)
         if (!clean.ssh.useKey) { app.secrets.put(clean.id, Kind.SSH_KEY, null); app.secrets.put(clean.id, Kind.SSH_PASSPHRASE, null) }
-        app.profiles.save(clean)
+        runCatching { app.profiles.save(clean) }.onFailure { return say(it.message.orEmpty()) }
         nav.back()
         if (app.sessions[clean.id]?.active == true) say(tr(R.string.saved_applies_later))
     }
@@ -206,7 +206,8 @@ fun EditorScreen(id: String?, nav: Nav, snack: SnackbarHostState, say: (String) 
                             if (it && ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) askMic.launch(Manifest.permission.RECORD_AUDIO)
                             else p = p.copy(rdp = p.rdp.copy(microphone = it))
                         })
-                        Choice(tr(R.string.drive), DriveMode.entries, p.rdp.drive, { it.label }) {
+                        // Android 10-en a teljes tárhely a mai engedélyekkel nem érhető el.
+                        Choice(tr(R.string.drive), DriveMode.entries.filter { it != DriveMode.ALL_STORAGE || Build.VERSION.SDK_INT >= 30 }, p.rdp.drive, { it.label }) {
                             p = p.copy(rdp = p.rdp.copy(drive = it))
                             if (it == DriveMode.ALL_STORAGE && Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager())
                                 runCatching { ctx.startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, "package:${ctx.packageName}".toUri())) }.onFailure { say(tr(R.string.all_files_hint)) }

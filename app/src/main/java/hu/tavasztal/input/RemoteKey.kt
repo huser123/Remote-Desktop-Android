@@ -15,7 +15,9 @@ enum class RemoteKey(val vk: Int, val keysym: Int, val label: String) {
     SHIFT(0xA0, 0xFFE1, "Shift"), CTRL(0xA2, 0xFFE3, "Ctrl"), ALT(0xA4, 0xFFE9, "Alt"), WIN(0x15B, 0xFFEB, "Win"),
     ALT_GR(0x1A5, 0xFE03, "AltGr"), MENU(0x15D, 0xFF67, "Menu"),
     CAPS_LOCK(0x14, 0xFFE5, "Caps"), NUM_LOCK(0x90, 0xFF7F, "Num"), SCROLL_LOCK(0x91, 0xFF14, "Scroll"),
-    PRINT_SCREEN(0x12C, 0xFF61, "PrtSc"), PAUSE(0x13, 0xFF13, "Pause"),
+    PRINT_SCREEN(0x12C, 0xFF61, "PrtSc"), PAUSE(0x113, 0xFF13, "Pause"),
+    /** F17: sem a Windows, sem a Linux nem köt hozzá semmit; csak a [Unstick] használja. */
+    NEUTRAL(0x80, 0xFFCE, ""),
     F1(0x70, 0xFFBE, "F1"), F2(0x71, 0xFFBF, "F2"), F3(0x72, 0xFFC0, "F3"), F4(0x73, 0xFFC1, "F4"),
     F5(0x74, 0xFFC2, "F5"), F6(0x75, 0xFFC3, "F6"), F7(0x76, 0xFFC4, "F7"), F8(0x77, 0xFFC5, "F8"),
     F9(0x78, 0xFFC6, "F9"), F10(0x79, 0xFFC7, "F10"), F11(0x7A, 0xFFC8, "F11"), F12(0x7B, 0xFFC9, "F12"),
@@ -30,6 +32,9 @@ enum class RemoteKey(val vk: Int, val keysym: Int, val label: String) {
     MINUS(0xBD, '-'.code, "-"), EQUALS(0xBB, '='.code, "="), LBRACKET(0xDB, '['.code, "["), RBRACKET(0xDD, ']'.code, "]"),
     BACKSLASH(0xDC, '\\'.code, "\\"), SEMICOLON(0xBA, ';'.code, ";"), APOSTROPHE(0xDE, '\''.code, "'"), GRAVE(0xC0, '`'.code, "`"),
     COMMA(0xBC, ','.code, ","), PERIOD(0xBE, '.'.code, "."), SLASH(0xBF, '/'.code, "/");
+
+    /** A betűk, számok és írásjelek alapjele; null a többinél. */
+    val char: Char? get() = keysym.takeIf { it in 0x21..0x7E }?.toChar()
 
     val isModifier get() = this == SHIFT || this == CTRL || this == ALT || this == WIN || this == ALT_GR
 
@@ -97,12 +102,19 @@ enum class RemoteKey(val vk: Int, val keysym: Int, val label: String) {
             else -> null
         }
 
-        /** Unicode kódpont → X11 keysym (Latin-1 közvetlenül, a többi a 0x01000000-s tartományban). */
+        private val legacyKeysyms: Map<Int, Int> by lazy {
+            buildMap { for ((first, row) in KEYSYM_TABLE) row.forEachIndexed { i, c -> if (c != ' ') put(c.code, first + i) } }
+        }
+
+        /**
+         * Unicode kódpont → X11 keysym: a Latin-1 közvetlenül, a régről ismert jelek (ő, ű, €, cirill, görög …) a saját kódjukkal,
+         * a többi a 0x01000000-s tartományban. A kiosztásokban a régi kódok állnak: a TigerVNC a Unicode-osat nem találná meg bennük.
+         */
         fun keysymFor(cp: Int): Int = when (cp) {
             '\n'.code, '\r'.code -> ENTER.keysym
             '\t'.code -> TAB.keysym
             in 0x20..0x7E, in 0xA0..0xFF -> cp
-            else -> 0x01000000 or cp
+            else -> legacyKeysyms[cp] ?: (0x01000000 or cp)
         }
     }
 }

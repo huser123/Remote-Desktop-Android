@@ -1,5 +1,5 @@
-/* TávAsztal – kiegészítések a FreeRDP Android JNI-hez: virtuális monitorok és
- * a felépült kapcsolat adatai. SPDX-License-Identifier: GPL-3.0-or-later */
+/* TávAsztal – kiegészítések a FreeRDP Android JNI-hez: virtuális monitorok,
+ * nyers billentyűk, vágólap és a felépült kapcsolat adatai. SPDX-License-Identifier: GPL-3.0-or-later */
 #include <jni.h>
 #include <stdio.h>
 
@@ -8,6 +8,7 @@
 #include <freerdp/gdi/gdi.h>
 
 #include "android_event.h"
+#include "android_freerdp.h"
 
 /* Egymás mellé tett, azonos méretű virtuális monitorok. A parancssor-értelmezés
  * után, a kapcsolódás előtt kell hívni. */
@@ -79,6 +80,77 @@ JNIEXPORT jint JNICALL Java_hu_tavasztal_rdp_RdpExt_lastError(JNIEnv* env, jclas
 	if (!inst || !inst->context)
 		return 0;
 	return (jint)freerdp_get_last_error(inst->context);
+}
+
+/* "operációs rendszer|protokollváltozat|NLA" – a kiszolgáló által bejelentett adatok. */
+JNIEXPORT jstring JNICALL Java_hu_tavasztal_rdp_RdpExt_server(JNIEnv* env, jclass cls,
+                                                              jlong instance)
+{
+	freerdp* inst = (freerdp*)instance;
+	if (!inst || !inst->context)
+		return (*env)->NewStringUTF(env, "");
+	const rdpSettings* r = freerdp_get_remote_settings(inst->context);
+	if (!r)
+		return (*env)->NewStringUTF(env, "");
+	const UINT32 proto =
+	    freerdp_settings_get_uint32(inst->context->settings, FreeRDP_SelectedProtocol);
+	char buf[64];
+	snprintf(buf, sizeof(buf), "%u|%u|%d", freerdp_settings_get_uint32(r, FreeRDP_OsMajorType),
+	         freerdp_settings_get_uint32(r, FreeRDP_RdpVersion), (proto & 0x0000000Au) ? 1 : 0);
+	return (*env)->NewStringUTF(env, buf);
+}
+
+/* Nyers billentyű; flags: 0x0100 = E0, 0x0200 = E1 előtag. */
+JNIEXPORT jboolean JNICALL Java_hu_tavasztal_rdp_RdpExt_scancode(JNIEnv* env, jclass cls,
+                                                                 jlong instance, jint prefix,
+                                                                 jint code, jboolean down)
+{
+	freerdp* inst = (freerdp*)instance;
+	if (!inst || !inst->context)
+		return JNI_FALSE;
+	const int flags = (prefix & (KBD_FLAGS_EXTENDED | KBD_FLAGS_EXTENDED1)) |
+	                  (down ? KBD_FLAGS_DOWN : KBD_FLAGS_RELEASE);
+	ANDROID_EVENT* ev = (ANDROID_EVENT*)android_event_key_new(flags, (UINT16)(code & 0xFF));
+	if (!ev)
+		return JNI_FALSE;
+	if (!android_push_event(inst, ev))
+	{
+		android_event_free(ev);
+		return JNI_FALSE;
+	}
+	return JNI_TRUE;
+}
+
+/* Három 20 bites számláló alulról: kiszolgált adatkérések, elért jelölők, megválaszolt korlátok. */
+JNIEXPORT jlong JNICALL Java_hu_tavasztal_rdp_RdpExt_clipboardCounters(JNIEnv* env, jclass cls,
+                                                                       jlong instance)
+{
+	freerdp* inst = (freerdp*)instance;
+	if (!inst || !inst->context)
+		return 0;
+	const androidContext* afc = (const androidContext*)inst->context;
+	return ((jlong)(afc->clipFenced & 0xFFFFF) << 40) | ((jlong)(afc->clipReached & 0xFFFFF) << 20) |
+	       (jlong)(afc->clipServed & 0xFFFFF);
+}
+
+/* Jelölő vagy korlát a vágólapüzenetek sorába; a hálózati szál dolgozza fel, a tartalmakkal egy sorban. */
+JNIEXPORT jboolean JNICALL Java_hu_tavasztal_rdp_RdpExt_clipboardSignal(JNIEnv* env, jclass cls,
+                                                                        jlong instance,
+                                                                        jboolean fence)
+{
+	freerdp* inst = (freerdp*)instance;
+	if (!inst || !inst->context)
+		return JNI_FALSE;
+	ANDROID_EVENT* ev = (ANDROID_EVENT*)android_event_clipboard_new(
+	    NULL, 0, fence ? "tavasztal/korlat" : "tavasztal/jelolo", NULL, 0);
+	if (!ev)
+		return JNI_FALSE;
+	if (!android_push_event(inst, ev))
+	{
+		android_event_free(ev);
+		return JNI_FALSE;
+	}
+	return JNI_TRUE;
 }
 
 /* A FreeRDP saját hívása a JNI "módosított UTF-8" alakját küldené, ami az emodzsikat elrontja. */

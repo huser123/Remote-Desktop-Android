@@ -23,6 +23,8 @@ class SshConnector(private val trust: TrustStore, private val secrets: SecretRea
     interface SecretReader {
         fun get(id: String, kind: SecretStore.Kind): String?
         fun put(id: String, kind: SecretStore.Kind, value: String?)
+        /** A kérdésnél megadott név, ha a jelszót is meg kell jegyezni. */
+        fun user(id: String, name: String) = Unit
     }
 
     fun connect(p: Profile, prompter: Prompter, timeoutMs: Int = 15000): Session {
@@ -57,7 +59,7 @@ class SshConnector(private val trust: TrustStore, private val secrets: SecretRea
             s.userInfo = Answers(pw)
             try {
                 s.connect(timeoutMs)
-                if (remember && pw != null) secrets.put(p.id, SecretStore.Kind.PASSWORD, pw)
+                if (remember && pw != null) { secrets.put(p.id, SecretStore.Kind.PASSWORD, pw); secrets.user(p.id, user) }
                 return s
             } catch (e: JSchException) {
                 runCatching { s.disconnect() }

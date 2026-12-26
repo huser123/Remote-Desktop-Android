@@ -1,0 +1,16 @@
+--- a/libfreerdp/core/input.c
++++ b/libfreerdp/core/input.c
+@@ -432,6 +432,13 @@
+ 	if (!input_ensure_client_running(input))
+ 		return FALSE;
+ 
++	/* TavAsztal: az xrdp a gyors utvonalon eldobja az E1 elotagot, igy a Pause (E1 1D 45)
++	 * Ctrl+NumLockkent erkezne. A lassu utvonalon jol ertelmezi, es azt minden kiszolgalo ismeri. */
++	if ((flags & KBD_FLAGS_EXTENDED1) && rdp->remoteSettings &&
++	    (freerdp_settings_get_uint32(rdp->remoteSettings, FreeRDP_RdpVersion) ==
++	     RDP_VERSION_5_PLUS))
++		return input_send_keyboard_event(input, flags, code);
++
+ 	eventFlags |= (flags & KBD_FLAGS_RELEASE) ? FASTPATH_INPUT_KBDFLAGS_RELEASE : 0;
+ 	eventFlags |= (flags & KBD_FLAGS_EXTENDED) ? FASTPATH_INPUT_KBDFLAGS_EXTENDED : 0;
+ 	eventFlags |= (flags & KBD_FLAGS_EXTENDED1) ? FASTPATH_INPUT_KBDFLAGS_PREFIX_E1 : 0;

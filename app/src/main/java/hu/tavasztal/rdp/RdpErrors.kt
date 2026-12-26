@@ -9,6 +9,8 @@ object RdpErrors {
     private const val CONNECT = 0x20000
 
     fun isBadLogin(code: Int) = code in setOf(CONNECT or 0x14, CONNECT or 0x15, CONNECT or 0x09, CONNECT or 0x1B)
+    /** A gép (még) nem érhető el: érdemes újra próbálni. */
+    fun isNetwork(code: Int) = code in setOf(CONNECT or 0x04, CONNECT or 0x05, CONNECT or 0x06, CONNECT or 0x0D, CONNECT or 0x1C)
     fun isCancelled(code: Int) = code == CONNECT or 0x0B
 
     fun message(code: Int, fallback: String): String? = when (code) {

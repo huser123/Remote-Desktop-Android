@@ -126,7 +126,7 @@ fun SettingsScreen(nav: Nav, snack: SnackbarHostState, say: (String) -> Unit) {
                         Text(e.fingerprint, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         if (e.since > 0) Text(tr(R.string.accepted_on, DateFormat.getDateInstance(DateFormat.MEDIUM, Texts.locale).format(Date(e.since))), style = MaterialTheme.typography.bodySmall)
                     }
-                    TextButton({ app.trust.forget(k); trusted = app.trust.all() }) { Text(tr(R.string.forget)) }
+                    TextButton({ runCatching { app.trust.forget(k) }.onFailure { say(it.message.orEmpty()) }; trusted = app.trust.all() }) { Text(tr(R.string.forget)) }
                 }
             }
             Head(tr(R.string.about))

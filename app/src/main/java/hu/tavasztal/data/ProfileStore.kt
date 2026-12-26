@@ -3,6 +3,7 @@ package hu.tavasztal.data
 import hu.tavasztal.R
 import hu.tavasztal.tr
 import java.io.File
+import java.io.IOException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -30,9 +31,18 @@ class ProfileStore(private val file: File) {
         _profiles.value.filterNot { it.id == id }.map { if (it.sshTunnelId == id) it.copy(sshTunnelId = null) else it },
     )
 
+    /** Csak a rendezéshez kell, ezért tele tárhelyen sem akadályozhatja a kapcsolódást. */
     @Synchronized
     fun touch(id: String, now: Long = System.currentTimeMillis()) {
-        get(id)?.let { save(it.copy(lastUsed = now)) }
+        get(id)?.let { runCatching { save(it.copy(lastUsed = now)) } }
+    }
+
+    /** A jelszókérdésnél megadott név, ha a felhasználó a jelszót is megjegyeztette. */
+    @Synchronized
+    fun rememberLogin(id: String, user: String, domain: String? = null) {
+        val p = get(id) ?: return
+        val q = p.copy(user = user, rdp = if (domain != null) p.rdp.copy(domain = domain) else p.rdp)
+        if (q != p) runCatching { save(q) }
     }
 
     fun export(): String = encode(_profiles.value)
@@ -40,7 +50,7 @@ class ProfileStore(private val file: File) {
     /** A beolvasott kapcsolatok azonosító szerint felülírják a meglévőket; visszaadja a darabszámot. */
     @Synchronized
     fun import(text: String): Int {
-        val incoming = decode(text)
+        val incoming = clean(text)
         val ids = incoming.map { it.id }.toSet()
         commit(_profiles.value.filterNot { it.id in ids } + incoming)
         return incoming.size
@@ -49,7 +59,7 @@ class ProfileStore(private val file: File) {
     private fun load(): List<Profile> {
         if (!file.exists()) return emptyList()
         return try {
-            decode(file.readText())
+            clean(file.readText())
         } catch (e: Exception) {
             // A sérült fájlt félretesszük, hogy a felhasználó adata ne vesszen el szó nélkül.
             file.copyTo(File(file.path + ".serult"), overwrite = true)
@@ -58,10 +68,12 @@ class ProfileStore(private val file: File) {
     }
 
     private fun commit(list: List<Profile>) {
-        file.parentFile?.mkdirs()
-        val tmp = File(file.path + ".tmp")
-        tmp.outputStream().use { it.write(encode(list).toByteArray()); it.fd.sync() }
-        if (!tmp.renameTo(file)) throw java.io.IOException(tr(R.string.store_failed))
+        try {
+            file.parentFile?.mkdirs()
+            val tmp = File(file.path + ".tmp")
+            tmp.outputStream().use { it.write(encode(list).toByteArray()); it.fd.sync() }
+            if (!tmp.renameTo(file)) throw IOException()
+        } catch (e: IOException) { throw IOException(tr(R.string.store_failed), e) }
         _profiles.value = list
     }
 
@@ -69,5 +81,8 @@ class ProfileStore(private val file: File) {
         private val json = Json { ignoreUnknownKeys = true; prettyPrint = true; encodeDefaults = true; coerceInputValues = true }
         fun encode(list: List<Profile>) = json.encodeToString(Book.serializer(), Book(profiles = list))
         fun decode(text: String) = json.decodeFromString(Book.serializer(), text).profiles
+
+        /** Kézzel szerkesztett fájlban ismétlődő azonosító vagy lehetetlen érték is lehet; ezek a listát, illetve a kapcsolódást állítanák meg. */
+        private fun clean(text: String) = decode(text).map { it.repaired() }.distinctBy { it.id }
     }
 }

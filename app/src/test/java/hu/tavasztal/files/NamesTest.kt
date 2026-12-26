@@ -24,7 +24,18 @@ class NamesTest {
         assertEquals("x.txt", SharedFolder.safeName("C:\\a\\x.txt"))
         assertEquals("a_b_.txt", SharedFolder.safeName("a:b?.txt"))
         for (s in listOf("", "..", ".", "a/..", "   ")) assertEquals(s, "fájl", SharedFolder.safeName(s))
-        assertTrue(SharedFolder.safeName("á".repeat(500)).length <= 150)
+    }
+
+    @Test fun `hosszú név a fájlrendszer 255 bájtos határán belül marad, kiterjesztéssel`() {
+        for (c in listOf("a", "á", "漢", "😀")) {
+            val n = SharedFolder.safeName(c.repeat(300) + ".docx")
+            assertTrue(n, n.endsWith(".docx")); assertTrue(n.toByteArray().size <= 200)
+            assertTrue("egész jelek maradnak", n.removeSuffix(".docx").replace(c, "").isEmpty())
+            assertTrue(SharedFolder.freeName(tmp.root, n).apply { writeText("x") }.exists())
+            val part = SftpClient.partName("/mappa/" + c.repeat(255 / c.toByteArray().size))
+            assertTrue(part.startsWith("/mappa/") && part.substringAfterLast('/').toByteArray().size <= 255)
+        }
+        assertEquals("/a/b.txt.tavasztal-resz", SftpClient.partName("/a/b.txt"))
     }
 
     @Test fun `foglalt névhez sorszám`() {

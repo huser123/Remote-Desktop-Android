@@ -31,13 +31,15 @@ class VncSession(profile: Profile, services: SessionServices) : RemoteSession(pr
     private var input: InputQueue? = null
     /** A több részből álló üzeneteket a hálózati szál küldi. */
     private val jobs = ConcurrentLinkedQueue<(Long) -> Unit>()
-    @Volatile private var stopping = false
     @Volatile private var size = DisplaySize(1280, 720, 100)
     private var tunnel: SshTunnel? = null
     private var unencryptedOk = profile.vnc.allowUnencrypted
     private var password: String? = null
     private var user: String = profile.user
     private var askAgain = false
+    /** Kért-e a kiszolgáló ebben a körben belépést; enélkül a „sok hibás próba” elutasítása után nincs mit újra megadni. */
+    private var asked = false
+    private var thread: Thread? = null
     private var declined = false
     private var resizable = false
 
@@ -50,10 +52,11 @@ class VncSession(profile: Profile, services: SessionServices) : RemoteSession(pr
     override fun start(size: DisplaySize) {
         if (active) return
         this.size = size
+        val old = thread
         stopping = false
         prompter.reopen()
-        stateFlow.value = SessionState.Connecting(tr(R.string.connecting_to, profile.address))
-        Thread({ run() }, "vnc-halozat").start()
+        progress(tr(R.string.connecting_to, profile.address))
+        thread = Thread({ old?.join(); run() }, "vnc-halozat").also { it.start() }
     }
 
     private fun run() {
@@ -76,15 +79,17 @@ class VncSession(profile: Profile, services: SessionServices) : RemoteSession(pr
             if (stopping) break
         }
         tunnel?.close(); tunnel = null
-        stateFlow.value = SessionState.Ended(if (stopping) null else message)
+        ended(message)
     }
 
     private fun once(connected: () -> Unit): Outcome {
         declined = false
+        asked = false
+        tooLarge = null
         if (profile.sshTunnelId != null && tunnel?.alive != true) {
             tunnel?.close()
             val via = services.profiles[profile.sshTunnelId] ?: return Outcome.Failed(tr(R.string.tunnel_missing))
-            if (state.value is SessionState.Connecting) stateFlow.value = SessionState.Connecting(tr(R.string.tunnel_to, via.title))
+            progress(tr(R.string.tunnel_to, via.title))
             tunnel = SshTunnel.open(services.ssh, via, profile.host, profile.port, prompter)
         }
         val h = VncNative.nativeCreate(this, if (profile.display.colorDepth == 16) 16 else 32)
@@ -96,20 +101,26 @@ class VncSession(profile: Profile, services: SessionServices) : RemoteSession(pr
             val known = services.trust.get("vnc", profile.address)?.let { fingerprintBytes(it.fingerprint) }
             val (enc, compress, quality) = tuning(profile.quality)
             VncNative.nativeConfigure(h, host.toByteArray(), port, enc.toByteArray(), compress, quality, true, known, 15)
-            when (VncNative.nativeConnect(h)) {
+            val result = VncNative.nativeConnect(h)
+            tooLarge?.let { return Outcome.Failed(it) }
+            when (result) {
                 VncNative.OK -> Unit
-                VncNative.CANCELLED -> return Outcome.Failed(if (declined) tr(R.string.vnc_unencrypted_declined) else null)
+                VncNative.CANCELLED -> return Outcome.Failed(if (declined) refusal else null)
                 VncNative.CERT_REJECTED -> return Outcome.Failed(tr(R.string.cert_declined))
                 VncNative.NETWORK -> return Outcome.Dropped(tr(R.string.vnc_unreachable, profile.address))
                 else -> {
                     val log = String(VncNative.nativeLastLog(h))
-                    if (isAuthFailure(log)) { askAgain = true; return Outcome.Retry }
+                    if (isAuthFailure(log)) {
+                        if (asked) { askAgain = true; return Outcome.Retry }
+                        return Outcome.Failed(tr(R.string.vnc_failed, log))
+                    }
                     return Outcome.Dropped(tr(R.string.vnc_failed, log))
                 }
             }
             val sec = VncNative.nativeInfo(h)
-            if (!encrypted(sec) && !confirmUnencrypted()) return Outcome.Failed(tr(R.string.vnc_unencrypted_declined))
+            if (!acceptable(sec)) return Outcome.Failed(refusal)
             askAgain = false
+            if (stopping) return Outcome.Failed(null)
             connected()
             services.profiles.touch(profile.id)
             describe(sec, String(VncNative.nativeDesktopName(h)))
@@ -124,7 +135,7 @@ class VncSession(profile: Profile, services: SessionServices) : RemoteSession(pr
                 while (true) (jobs.poll() ?: break)(h)
                 if (!VncNative.nativePoll(h, 100)) break
             }
-            return Outcome.Dropped(tr(R.string.vnc_lost))
+            return tooLarge?.let { Outcome.Failed(it) } ?: Outcome.Dropped(tr(R.string.vnc_lost))
         } finally {
             input?.close(); input = null
             jobs.clear()
@@ -146,6 +157,24 @@ class VncSession(profile: Profile, services: SessionServices) : RemoteSession(pr
 
     private fun encrypted(sec: IntArray) = sec[2] != 0 || tunnel != null
 
+    private var refusal = ""
+    private var tooLarge: String? = null
+
+    /**
+     * Mehet-e ezen a kapcsolaton a jelszó? A névtelen TLS titkosít, de nem igazolja a gépet: ha ehhez a címhez már van elfogadott
+     * tanúsítvány, akkor valaki más állhat a helyén, vagy visszavették a védelmét; mindkettő elutasítandó.
+     */
+    private fun acceptable(sec: IntArray): Boolean {
+        if (tunnel != null) return true
+        if (services.trust.get("vnc", profile.address) != null && !verified(sec)) {
+            refusal = tr(R.string.vnc_downgrade)
+            declined = true
+            return false
+        }
+        refusal = tr(R.string.vnc_unencrypted_declined)
+        return encrypted(sec) || confirmUnencrypted()
+    }
+
     /** Egyszer kérdez rá; az igen a profilban is megmarad. */
     private fun confirmUnencrypted(): Boolean {
         if (unencryptedOk) return true
@@ -154,7 +183,7 @@ class VncSession(profile: Profile, services: SessionServices) : RemoteSession(pr
             tr(R.string.vnc_unencrypted_text),
             tr(R.string.vnc_trust_network),
         )
-        if (unencryptedOk) services.profiles[profile.id]?.let { services.profiles.save(it.copy(vnc = it.vnc.copy(allowUnencrypted = true))) }
+        if (unencryptedOk) services.profiles[profile.id]?.let { runCatching { services.profiles.save(it.copy(vnc = it.vnc.copy(allowUnencrypted = true))) } }
         else declined = true
         return unencryptedOk
     }
@@ -163,11 +192,18 @@ class VncSession(profile: Profile, services: SessionServices) : RemoteSession(pr
         stopping = true
         prompter.close()
         synchronized(lock) { if (handle != 0L) VncNative.nativeStop(handle) }
+        endEarly()
     }
 
     // ---- VncCallbacks (hálózati szál) ----
     override fun onSize(width: Int, height: Int) {
-        val cfg = if (profile.display.colorDepth == 16) Bitmap.Config.RGB_565 else Bitmap.Config.ARGB_8888
+        val deep = profile.display.colorDepth != 16
+        if (!DisplaySize.drawable(width, height, if (deep) 4 else 2)) {
+            tooLarge = tr(R.string.picture_too_large, width, height)
+            synchronized(lock) { if (handle != 0L) VncNative.nativeStop(handle) }
+            return
+        }
+        val cfg = if (deep) Bitmap.Config.ARGB_8888 else Bitmap.Config.RGB_565
         frameFlow.value = Bitmap.createBitmap(width, height, cfg).apply { setHasAlpha(false) }
         // A felbontás a lista utolsó sora; felirat szerint keresni nem lehet, mert az a közben átállított nyelvtől függ.
         infoFlow.value = infoFlow.value.let { l -> l.mapIndexed { i, row -> if (i == l.lastIndex) row.first to "$width × $height" else row } }
@@ -198,7 +234,8 @@ class VncSession(profile: Profile, services: SessionServices) : RemoteSession(pr
     )
 
     override fun onCredentials(needUser: Boolean): Array<ByteArray>? {
-        if (!encrypted(VncNative.nativeInfo(handle)) && !confirmUnencrypted()) return null
+        asked = true
+        if (!acceptable(VncNative.nativeInfo(handle))) return null
         if (!askAgain && password == null) password = services.secrets.get(profile.id, Kind.PASSWORD)
         val saved = password
         if (askAgain || saved == null || needUser && user.isBlank()) {
@@ -206,7 +243,10 @@ class VncSession(profile: Profile, services: SessionServices) : RemoteSession(pr
             askAgain = false
             password = a.password
             if (needUser) user = a.user
-            if (a.remember) services.secrets.put(profile.id, Kind.PASSWORD, a.password)
+            if (a.remember) {
+                services.secrets.put(profile.id, Kind.PASSWORD, a.password)
+                if (needUser) services.profiles.rememberLogin(profile.id, a.user)
+            }
         }
         return arrayOf(user.toByteArray(), password.orEmpty().toByteArray())
     }
@@ -237,13 +277,25 @@ class VncSession(profile: Profile, services: SessionServices) : RemoteSession(pr
         while (wheelX >= NOTCH) { click(64); wheelX -= NOTCH }
     }
 
-    override fun key(key: RemoteKey, down: Boolean) = put(InputQueue.Event.Key(key.keysym, down))
+    private var shift = false
+    /** A lenyomott jel felengedésekor ugyanaz a keysym kell, mint lenyomáskor, akkor is, ha közben a Shift változott. */
+    private val downChars = HashMap<Char, Int>()
+
+    override fun key(key: RemoteKey, down: Boolean) {
+        if (key == RemoteKey.SHIFT) shift = down
+        val c = key.char
+        if (c != null) char(c, down) else put(InputQueue.Event.Key(key.keysym, down))
+    }
+
+    /** Shift mellett a nagybetű keysymje kell: a kisbetűhöz a TigerVNC elengedné a Shiftet, és Ctrl+Shift+Z-ből Ctrl+Z lenne. */
+    override fun char(c: Char, down: Boolean) {
+        val k = if (down) RemoteKey.keysymFor((if (shift) c.uppercaseChar() else c).code).also { downChars[c] = it }
+        else downChars.remove(c) ?: RemoteKey.keysymFor(c.code)
+        put(InputQueue.Event.Key(k, down))
+    }
 
     override fun text(text: String) {
-        text.codePoints().forEach { cp ->
-            val k = RemoteKey.keysymFor(cp)
-            put(InputQueue.Event.Key(k, true)); put(InputQueue.Event.Key(k, false))
-        }
+        for ((k, down) in textKeys(text)) put(InputQueue.Event.Key(k, down))
     }
 
     override fun clipboardText(text: String) {
@@ -267,6 +319,21 @@ class VncSession(profile: Profile, services: SessionServices) : RemoteSession(pr
         private const val MAX_ATTEMPTS = 10
         private const val NOTCH = 120
 
+        /**
+         * Szöveg keysymekként. A nagybetűkhöz a Shift is lemegy, ahogy valódi billentyűzetről: enélkül a TigerVNC egyes
+         * kiosztásokon (pl. magyar) a Caps Lockot kapcsolja be hozzájuk, ami a következő ékezetes betűt is nagybetűssé teszi.
+         */
+        internal fun textKeys(text: String): List<Pair<Int, Boolean>> = buildList {
+            var shift = false
+            fun shift(on: Boolean) { if (shift != on) { shift = on; add(RemoteKey.SHIFT.keysym to on) } }
+            text.replace("\r\n", "\n").codePoints().forEach { cp ->
+                shift(Character.isUpperCase(cp))
+                val k = RemoteKey.keysymFor(cp)
+                add(k to true); add(k to false)
+            }
+            shift(false)
+        }
+
         internal fun mask(b: Int) = (if (b and MouseButton.LEFT != 0) 1 else 0) or (if (b and MouseButton.MIDDLE != 0) 2 else 0) or (if (b and MouseButton.RIGHT != 0) 4 else 0)
 
         /** kódolások, tömörítés, JPEG-minőség (-1: veszteségmentes) */
@@ -278,6 +345,9 @@ class VncSession(profile: Profile, services: SessionServices) : RemoteSession(pr
 
         internal fun isAuthFailure(log: String) = log.contains("authentication fail", true) || log.contains("auth", true) && log.contains("fail", true) ||
             log.contains("password", true) || log.contains("too many", true)
+
+        /** Igazolta-e magát a kiszolgáló tanúsítvánnyal (VeNCrypt X509-típusok)? */
+        internal fun verified(sec: IntArray) = sec[2] != 0 && sec[1] in 260..262
 
         internal fun security(sec: IntArray): String = when {
             sec[2] != 0 -> when (sec[1]) { 257, 258, 259 -> tr(R.string.vnc_tls_anonymous); 260, 261, 262 -> tr(R.string.vnc_tls_verified); else -> "TLS" }

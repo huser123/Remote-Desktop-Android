@@ -4,6 +4,7 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import android.util.Log
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -36,12 +37,17 @@ class SecretStore(context: Context) {
 
     private fun name(id: String, kind: Kind) = "$id/${kind.name}"
 
+    /** false, ha az Android Keystore hibázik; a kapcsolat ettől még működik, csak a jelszót kérdezi meg újra. */
     @Synchronized
-    fun put(id: String, kind: Kind, value: String?) {
+    fun put(id: String, kind: Kind, value: String?): Boolean {
         if (value.isNullOrEmpty()) {
             prefs.edit().remove(name(id, kind)).apply()
-            return
+            return true
         }
+        return try { store(id, kind, value); true } catch (e: Exception) { Log.w("SecretStore", "A titok nem menthető", e); false }
+    }
+
+    private fun store(id: String, kind: Kind, value: String) {
         val c = Cipher.getInstance(TRANSFORM)
         c.init(Cipher.ENCRYPT_MODE, key())
         // A név hitelesített kísérőadat: egy rejtjelezett érték nem másolható át másik kapcsolathoz.
@@ -52,13 +58,14 @@ class SecretStore(context: Context) {
 
     @Synchronized
     fun get(id: String, kind: Kind): String? {
-        val blob = prefs.getString(name(id, kind), null)?.let { Base64.decode(it, Base64.NO_WRAP) } ?: return null
+        val saved = prefs.getString(name(id, kind), null) ?: return null
         return try {
+            val blob = Base64.decode(saved, Base64.NO_WRAP)
             val c = Cipher.getInstance(TRANSFORM)
             c.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, blob, 0, IV))
             c.updateAAD(name(id, kind).toByteArray())
             String(c.doFinal(blob, IV, blob.size - IV))
-        } catch (_: java.security.GeneralSecurityException) {
+        } catch (_: Exception) { // a Keystore futásidejű kivételt (ProviderException) is dobhat
             null // Elveszett vagy érvénytelenített kulcs: a program újra bekéri a jelszót.
         }
     }

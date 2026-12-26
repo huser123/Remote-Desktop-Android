@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -86,7 +87,7 @@ fun SftpScreen(id: String, incoming: List<Uri>, onIncomingDone: () -> Unit, nav:
     LaunchedEffect(id) { m.open(id) }
     LaunchedEffect(m.cancelled) { if (m.cancelled && m.files == null) nav.back() }
 
-    fun leave() { if (m.transfer == null) m.disconnect(); nav.back() }
+    fun leave() { m.disconnect(); nav.back() }
     BackHandler { if (m.files != null && m.path != "/" && m.path.isNotEmpty() && !m.busy) m.go(SftpClient.parent(m.path)) else leave() }
 
     Scaffold(
@@ -124,7 +125,7 @@ fun SftpScreen(id: String, incoming: List<Uri>, onIncomingDone: () -> Unit, nav:
             } ?: if (incoming.isNotEmpty() && m.files != null) Surface(color = MaterialTheme.colorScheme.secondaryContainer) {
                 Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp, 10.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                     Text(trn(R.plurals.files_waiting, incoming.size), Modifier.weight(1f))
-                    Button({ m.upload(m.fromUris(incoming), say); onIncomingDone() }) { Text(tr(R.string.upload_here)) }
+                    Button({ if (m.upload(m.fromUris(incoming), say)) onIncomingDone() }) { Text(tr(R.string.upload_here)) }
                 }
             } else Unit
         },
@@ -147,7 +148,8 @@ fun SftpScreen(id: String, incoming: List<Uri>, onIncomingDone: () -> Unit, nav:
                 LazyColumn(Modifier.fillMaxSize()) {
                     if (m.path != "/") item(key = "..") { ListItem({ Text(tr(R.string.one_level_up)) }, Modifier.clickable { m.go(SftpClient.parent(m.path)) }, leadingContent = { Icon(Icons.Default.ArrowUpward, null) }) }
                     if (files.isEmpty()) item { Text(tr(R.string.folder_empty), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                    items(files, key = { it.name }) { f ->
+                    // A sorszám is kell a kulcsba: a nem UTF-8 nevek dekódolva egyformák lehetnek.
+                    itemsIndexed(files, key = { i, f -> "$i/${f.name}" }) { _, f ->
                         var open by remember { mutableStateOf(false) }
                         ListItem(
                             { Text(f.name, maxLines = 1, overflow = TextOverflow.MiddleEllipsis) },

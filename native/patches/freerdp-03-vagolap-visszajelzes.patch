@@ -1,0 +1,178 @@
+--- a/client/Android/Studio/freeRDPCore/src/main/cpp/android_cliprdr.c
++++ b/client/Android/Studio/freeRDPCore/src/main/cpp/android_cliprdr.c
+@@ -24,6 +24,7 @@
+ #include <jni.h>
+ 
+ #include <winpr/crt.h>
++#include <winpr/interlocked.h>
+ #include <winpr/stream.h>
+ 
+ #include <freerdp/client/channels.h>
+@@ -155,7 +156,12 @@
+ 	if (!afc->cliprdr->ClientFormatList)
+ 		goto fail;
+ 
++	ClipboardLock(afc->clipboard);
++	afc->clipOffered++;
+ 	rc = afc->cliprdr->ClientFormatList(afc->cliprdr, &formatList);
++	if (rc != CHANNEL_RC_OK)
++		afc->clipOffered--;
++	ClipboardUnlock(afc->clipboard);
+ fail:
+ 	free(pFormatIds);
+ 	android_cliprdr_free_formats(formats, numFormats);
+@@ -182,11 +188,49 @@
+ 	formatDataRequest.requestedFormatId = formatId;
+ 	afc->requestedFormatId = formatId;
+ 	(void)ResetEvent(afc->clipboardRequestEvent);
++	ClipboardLock(afc->clipboard);
++	afc->clipAsked++;
+ 	rc = cliprdr->ClientFormatDataRequest(cliprdr, &formatDataRequest);
++	ClipboardUnlock(afc->clipboard);
+ fail:
+ 	return rc;
+ }
+ 
++/* A clipboard zarja alatt */
++static void android_cliprdr_check_mark(androidContext* afc)
++{
++	if ((afc->clipMarkAt == 0) || (afc->clipAcked < afc->clipMarkAt))
++		return;
++	afc->clipMarkAt = 0;
++	(void)InterlockedIncrement(&afc->clipReached);
++}
++
++void android_cliprdr_mark(androidContext* afc)
++{
++	ClipboardLock(afc->clipboard);
++	afc->clipMarkAt = afc->clipOffered;
++	android_cliprdr_check_mark(afc);
++	ClipboardUnlock(afc->clipboard);
++}
++
++UINT android_cliprdr_send_fence(CliprdrClientContext* cliprdr)
++{
++	/* Ezt a formatumot senki nem kinalja, ezert a valasz ures: adat nem mozog. */
++	const CLIPRDR_FORMAT_DATA_REQUEST request = {
++		.common = { .msgType = CB_FORMAT_DATA_REQUEST }, .requestedFormatId = CF_PALETTE
++	};
++	androidContext* afc = cliprdr ? (androidContext*)cliprdr->custom : nullptr;
++
++	if (!afc || !cliprdr->ClientFormatDataRequest)
++		return ERROR_INVALID_PARAMETER;
++
++	ClipboardLock(afc->clipboard);
++	afc->clipFenceAt = ++afc->clipAsked;
++	const UINT rc = cliprdr->ClientFormatDataRequest(cliprdr, &request);
++	ClipboardUnlock(afc->clipboard);
++	return rc;
++}
++
+ static UINT android_cliprdr_send_client_capabilities(CliprdrClientContext* cliprdr)
+ {
+ 	CLIPRDR_CAPABILITIES capabilities;
+@@ -398,6 +442,15 @@
+ 	if (!cliprdr || !formatListResponse)
+ 		return ERROR_INVALID_PARAMETER;
+ 
++	androidContext* afc = (androidContext*)cliprdr->custom;
++	if (afc)
++	{
++		ClipboardLock(afc->clipboard);
++		afc->clipAcked++;
++		android_cliprdr_check_mark(afc);
++		ClipboardUnlock(afc->clipboard);
++	}
++
+ 	return CHANNEL_RC_OK;
+ }
+ 
+@@ -473,6 +526,8 @@
+ 	}
+ 
+ 	rc = cliprdr->ClientFormatDataResponse(cliprdr, &response);
++	if (data)
++		(void)InterlockedIncrement(&afc->clipServed);
+ 	free(data);
+ 	return rc;
+ }
+@@ -496,6 +551,15 @@
+ 	if (!afc)
+ 		return ERROR_INVALID_PARAMETER;
+ 
++	ClipboardLock(afc->clipboard);
++	const BOOL fence = (++afc->clipAnswered == afc->clipFenceAt);
++	ClipboardUnlock(afc->clipboard);
++	if (fence)
++	{
++		(void)InterlockedIncrement(&afc->clipFenced);
++		return CHANNEL_RC_OK;
++	}
++
+ 	freerdp* instance = ((rdpContext*)afc)->instance;
+ 
+ 	if (!instance)
+@@ -679,6 +743,8 @@
+ 	afc->cliprdr = cliprdr;
+ 	afc->clipboard = clipboard;
+ 	afc->clipboardRequestEvent = hevent;
++	afc->clipOffered = afc->clipAcked = afc->clipMarkAt = 0;
++	afc->clipAsked = afc->clipAnswered = afc->clipFenceAt = 0;
+ 	cliprdr->custom = (void*)afc;
+ 	cliprdr->MonitorReady = android_cliprdr_monitor_ready;
+ 	cliprdr->ServerCapabilities = android_cliprdr_server_capabilities;
+--- a/client/Android/Studio/freeRDPCore/src/main/cpp/android_cliprdr.h
++++ b/client/Android/Studio/freeRDPCore/src/main/cpp/android_cliprdr.h
+@@ -27,6 +27,11 @@
+ 
+ FREERDP_LOCAL UINT android_cliprdr_send_client_format_list(CliprdrClientContext* cliprdr);
+ 
++/* TavAsztal: jelolo; akkor teljesul, ha a kiszolgalo minden eddig kikuldott listankat nyugtazta */
++FREERDP_LOCAL void android_cliprdr_mark(androidContext* afc);
++/* TavAsztal: mellekhatas nelkuli keres; a valasza igazolja, hogy a kiszolgalo az elozoket mar feldolgozta */
++FREERDP_LOCAL UINT android_cliprdr_send_fence(CliprdrClientContext* cliprdr);
++
+ FREERDP_LOCAL BOOL android_cliprdr_init(androidContext* afc, CliprdrClientContext* cliprdr);
+ FREERDP_LOCAL BOOL android_cliprdr_uninit(androidContext* afc, CliprdrClientContext* cliprdr);
+ 
+--- a/client/Android/Studio/freeRDPCore/src/main/cpp/android_event.c
++++ b/client/Android/Studio/freeRDPCore/src/main/cpp/android_event.c
+@@ -200,6 +200,18 @@
+ 				if (!afc->cliprdr || !afc->clipboard)
+ 					break;
+ 
++				/* TavAsztal: ezek nem tartalmak, csak visszajelzest kernek (lasd RdpExt.kt) */
++				if (mimeType && (strcmp(mimeType, "tavasztal/jelolo") == 0))
++				{
++					android_cliprdr_mark(afc);
++					break;
++				}
++				if (mimeType && (strcmp(mimeType, "tavasztal/korlat") == 0))
++				{
++					rc = (android_cliprdr_send_fence(afc->cliprdr) == CHANNEL_RC_OK);
++					break;
++				}
++
+ 				ClipboardLock(afc->clipboard);
+ 				UINT32 formatId = ClipboardRegisterFormat(afc->clipboard, mimeType);
+ 				if (size)
+--- a/client/Android/Studio/freeRDPCore/src/main/cpp/android_freerdp.h
++++ b/client/Android/Studio/freeRDPCore/src/main/cpp/android_freerdp.h
+@@ -44,6 +44,17 @@
+ 	size_t localHtmlLength;
+ 	char* remoteHtml;
+ 	UINT32 textAfterHtml;
++	/* TavAsztal: hany adatkeresre valaszoltunk, hany jelolot ert el es hany "korlatra" valaszolt a kiszolgalo */
++	volatile LONG clipServed;
++	volatile LONG clipReached;
++	volatile LONG clipFenced;
++	/* a listaink es a nyugtaik, az adatkereseink es a valaszaik szama; a protokoll sorrendben felel */
++	UINT32 clipOffered;
++	UINT32 clipAcked;
++	UINT32 clipMarkAt;
++	UINT32 clipAsked;
++	UINT32 clipAnswered;
++	UINT32 clipFenceAt;
+ 
+ 	DispClientContext* disp;
+ 	RailClientContext* rail;

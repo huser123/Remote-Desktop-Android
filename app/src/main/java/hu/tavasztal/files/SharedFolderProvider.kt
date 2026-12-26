@@ -58,7 +58,7 @@ class SharedFolderProvider : DocumentsProvider() {
             else -> Document.FLAG_SUPPORTS_WRITE or Document.FLAG_SUPPORTS_DELETE or Document.FLAG_SUPPORTS_RENAME
         }
         c.newRow().add(Document.COLUMN_DOCUMENT_ID, id(f))
-            .add(Document.COLUMN_DISPLAY_NAME, if (f == base) "Megosztott" else f.name)
+            .add(Document.COLUMN_DISPLAY_NAME, if (f == base) tr(R.string.shared_folder) else f.name)
             .add(Document.COLUMN_SIZE, if (dir) null else f.length())
             .add(Document.COLUMN_MIME_TYPE, mime(f))
             .add(Document.COLUMN_LAST_MODIFIED, f.lastModified())

@@ -15,6 +15,7 @@ import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -47,7 +48,6 @@ class SessionActivity : LocalizedActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        if (app.settings.secureScreen) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         requestedOrientation = if (app.settings.landscape) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_FULL_USER
         hideBars()
         desktop = RemoteDesktopView(this).apply {
@@ -59,7 +59,13 @@ class SessionActivity : LocalizedActivity() {
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) askNotification.launch(Manifest.permission.POST_NOTIFICATIONS)
         // Ha a rendszer háttérben leállította az appot, az utoljára nyitott kapcsolat jön vissza, nem az elsőként indított.
         attach(savedInstanceState?.getString(EXTRA_ID)?.let { intent(this, it) } ?: intent)
-        setContent { AppTheme(darkMode = true) { LockGate { session?.let { SessionScreen(it, desktop, this) } } } }
+        setContent { AppTheme(darkMode = true) { LockGate { LaunchedEffect(Unit) { if (hasWindowFocus()) syncClipboard() }; session?.let { SessionScreen(it, desktop, this) } } } }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Itt, hogy a közben átállított tiltás a már nyitott munkamenetre is hasson.
+        if (app.settings.secureScreen) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -78,13 +84,16 @@ class SessionActivity : LocalizedActivity() {
         if (p == null || p.protocol == Protocol.SSH) return finish()
         val s = app.sessions.open(p)
         if (s === session) return
+        val old = session
         detach()
+        // Egy másik kapcsolat veszi át a képernyőt: a már lezárt előzőt innentől senki nem nézi, a képe felszabadulhat.
+        if (old != null && !old.attached && old.state.value is SessionState.Ended && app.sessions[old.profile.id] === old) app.sessions.forget(old.profile.id)
         session = s
         s.attached = true
         desktop.session = s
         desktop.keyboard = KeyboardController(s)
         desktop.touchMode = p.touchMode
-        s.onFrame = { desktop.postInvalidateOnAnimation() }
+        s.onFrame = redraw
         jobs = lifecycleScope.launch {
             launch { s.frame.collect { desktop.frameChanged() } }
             launch { s.cursor.collect { desktop.setCursor(it) } }
@@ -110,8 +119,17 @@ class SessionActivity : LocalizedActivity() {
 
     private fun detach() {
         jobs?.cancel()
-        session?.let { it.onFrame = null; it.attached = false }
+        // Az újraépült képernyő már bejelentkezhetett ugyanehhez a munkamenethez: csak a sajátunkat vesszük vissza.
+        session?.takeIf { it.onFrame === redraw }?.let {
+            it.onFrame = null; it.attached = false
+            if (isFinishing && it.state.value is SessionState.Ended && app.sessions[it.profile.id] === it) app.sessions.forget(it.profile.id)
+        }
     }
+
+    private val redraw: () -> Unit = { desktop.postInvalidateOnAnimation() }
+
+    /** Zárolva sem billentyű, sem vágólap nem mehet a távoli gépre. */
+    private val locked get() = app.settings.appLock && !app.unlocked
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
@@ -125,7 +143,7 @@ class SessionActivity : LocalizedActivity() {
 
     private fun syncClipboard() {
         val s = session ?: return
-        if (!s.profile.clipboard || s.state.value != SessionState.Connected) return
+        if (locked || !s.profile.clipboard || s.state.value != SessionState.Connected) return
         val stamp = ClipboardBridge.stamp(this, s.profile.id) ?: return
         if (stamp == lastClip) return
         lastClip = stamp
@@ -135,7 +153,7 @@ class SessionActivity : LocalizedActivity() {
     /** A hardveres billentyűzet mindig a távoli gépé, akkor is, ha épp az eszköztáron van a fókusz. */
     @SuppressLint("RestrictedApi") // az ősosztály megjegyzése belső hívásra szól, a felüldefiniálás nyilvános API
     override fun dispatchKeyEvent(event: KeyEvent): Boolean =
-        (session?.state?.value == SessionState.Connected && desktop.handleKey(event)) || super.dispatchKeyEvent(event)
+        (!locked && session?.state?.value == SessionState.Connected && desktop.handleKey(event)) || super.dispatchKeyEvent(event)
 
     override fun onDestroy() {
         detach()

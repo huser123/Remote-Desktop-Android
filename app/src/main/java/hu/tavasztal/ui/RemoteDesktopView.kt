@@ -13,6 +13,7 @@ import android.os.Looper
 import android.text.InputType
 import android.view.HapticFeedbackConstants
 import android.view.InputDevice
+import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -98,7 +99,7 @@ class RemoteDesktopView(context: Context) : View(context), GestureSink {
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-        viewport.setView(w, h, covered = h < fullHeight * 0.95f)
+        viewport.setView(w, h, covered = w == oldw && h < fullHeight * 0.95f) // más szélesség: elforgatás, nem billentyűzet
         if (viewport.remoteW > 0) viewport.ensureVisible(curX, curY, 48 * density)
         invalidate()
     }
@@ -265,45 +266,79 @@ class RemoteDesktopView(context: Context) : View(context), GestureSink {
         override fun sendKeyEvent(e: KeyEvent): Boolean = handleKey(e) || super.sendKeyEvent(e)
     }
 
+    /** A hardveres billentyűzet szövegként elküldött gombjai: ezek felengedése már nem érdekes. */
     private val textKeys = mutableSetOf<Int>()
 
-    /** A hardveres billentyűzeten lenyomva tartott, valódi billentyűként elküldött gombok. */
-    private val held = linkedSetOf<RemoteKey>()
+    /** Lenyomva tartott, valódi billentyűként elküldött gombok: Android-kód → a felengedésük. */
+    private val held = linkedMapOf<Int, () -> Unit>()
 
-    private fun hardware(key: RemoteKey, down: Boolean) {
-        if (down && held.isEmpty()) keyboard?.settle()
-        if (down) held += key else held -= key
-        session?.key(key, down)
+    /** Megkezdett ékezet (halott billentyű), amely a következő betűre kerül. */
+    private var accent = 0
+
+    private fun hardware(code: Int, down: Boolean, send: (Boolean) -> Unit) {
+        if (down) {
+            if (held.isEmpty()) keyboard?.settle()
+            held[code] = { send(false) }
+            send(true)
+        } else held.remove(code)?.invoke()
+    }
+
+    /**
+     * A gombon álló jel, vagy 0. A számbillentyűzet kikapcsolt Num Lock mellett is számot és tizedesjelet ad: a telefonon ez az
+     * alapállapot, és a legtöbb billentyűzet nem is jelzi. Különben a tizedesjelből Delete lenne.
+     */
+    private fun typed(e: KeyEvent, meta: Int = e.metaState): Int {
+        val c = e.getUnicodeChar(meta)
+        return if (c == 0 && e.keyCode in KeyEvent.KEYCODE_NUMPAD_0..KeyEvent.KEYCODE_NUMPAD_COMMA) e.getUnicodeChar(meta or KeyEvent.META_NUM_LOCK_ON) else c
     }
 
     /** Hardveres billentyűzet és az IME által küldött billentyűk. false: a rendszeré (hangerő, vissza). */
     fun handleKey(e: KeyEvent): Boolean {
         val k = keyboard ?: return false
-        if (session == null) return false
+        val s = session ?: return false
         if (e.isSystem && e.keyCode != KeyEvent.KEYCODE_MENU) return false
         if (e.action == KeyEvent.ACTION_MULTIPLE) return false
         val down = e.action == KeyEvent.ACTION_DOWN
         val key = RemoteKey.fromAndroid(e.keyCode)
+        val physical = e.device != null && e.deviceId > 0
+        // A Caps Lockot és a Num Lockot az Android maga alkalmazza a karakterekre; ha a távoli gép is átváltana, a kettő kioltaná egymást.
+        if (physical && (key == RemoteKey.CAPS_LOCK || key == RemoteKey.NUM_LOCK)) return true
         // A Shift és az AltGr a karakterben már benne van; a többi módosító valódi billentyűként megy.
         if (key == RemoteKey.SHIFT || key == RemoteKey.ALT_GR) return true
-        if (key != null && key.isModifier) { if (e.repeatCount == 0) hardware(key, down); return true }
+        if (key != null && key.isModifier) { if (e.repeatCount == 0) hardware(e.keyCode, down) { s.key(key, it) }; return true }
+        if (!down) {
+            if (textKeys.remove(e.keyCode)) return true
+            if (e.keyCode in held) { hardware(e.keyCode, false) { }; return true }
+            return key != null
+        }
 
         val combo = e.isCtrlPressed || e.isMetaPressed || e.metaState and KeyEvent.META_ALT_LEFT_ON != 0
-        val ch = e.unicodeChar
-        if (!combo && ch != 0 && ch and android.view.KeyCharacterMap.COMBINING_ACCENT == 0 && !Character.isISOControl(ch)) {
-            if (down) { textKeys += e.keyCode; k.type(String(Character.toChars(ch))) }
+        val ch = typed(e)
+        if (!combo && ch and KeyCharacterMap.COMBINING_ACCENT != 0) {
+            textKeys += e.keyCode
+            val next = ch and KeyCharacterMap.COMBINING_ACCENT_MASK
+            // Kétszer leütve maga az ékezet a jel.
+            if (accent == next) { accent = 0; k.type(String(Character.toChars(next))) } else accent = next
             return true
         }
-        if (!down && textKeys.remove(e.keyCode)) return true
-        if (key == null) return false
-        if (e.device == null || e.deviceId <= 0) { // képernyő-billentyűzettől: a ragadós módosítók is érvényesek
-            if (down) k.press(key)
+        if (!combo && ch != 0 && !Character.isISOControl(ch)) {
+            textKeys += e.keyCode
+            val composed = if (accent != 0) KeyCharacterMap.getDeadChar(accent, ch) else ch
+            k.type(if (composed != 0) String(Character.toChars(composed)) else String(Character.toChars(accent)) + String(Character.toChars(ch)))
+            accent = 0
             return true
         }
-        val shift = e.isShiftPressed && down
-        if (shift) hardware(RemoteKey.SHIFT, true)
-        hardware(key, down)
-        if (shift) hardware(RemoteKey.SHIFT, false)
+        accent = 0
+        if (key != null && !physical) { k.press(key); return true } // képernyő-billentyűzettől: a ragadós módosítók is érvényesek
+
+        // Gyorsbillentyű: a jel számít, ahogy a billentyűzet saját kiosztásán áll. Írásjelnél ebben a Shift és az AltGr már benne van.
+        val c = if (combo) typed(e, e.metaState and COMBO_META.inv()).takeIf { it in 0x21..0xFFFF && !Character.isISOControl(it) }?.toChar()?.lowercaseChar() else null
+        if (key == null && c == null) return false
+        val shift = e.isShiftPressed && (c == null || c.isLetter())
+        if (held.isEmpty()) k.settle() // még a Shift előtt: a feloldó sorozat különben azt is elengedné
+        if (shift) s.key(RemoteKey.SHIFT, true)
+        hardware(e.keyCode, true) { if (c != null) s.char(c, it) else if (key != null) s.key(key, it) }
+        if (shift) s.key(RemoteKey.SHIFT, false)
         return true
     }
 
@@ -320,9 +355,14 @@ class RemoteDesktopView(context: Context) : View(context), GestureSink {
     fun release() {
         gestures.cancel()
         if (buttons != 0) { buttons = 0; sendPointer() }
-        held.toList().asReversed().forEach { session?.key(it, false) }
+        held.values.toList().asReversed().forEach { it() }
         held.clear()
+        accent = 0
     }
 
-    private companion object { const val STEP = 30 }
+    private companion object {
+        const val STEP = 30
+        /** Ezek nélkül adja meg a rendszer, milyen jel áll a gombon (a Ctrl és társai mellett nincs karakter). */
+        const val COMBO_META = KeyEvent.META_CTRL_MASK or KeyEvent.META_META_MASK or KeyEvent.META_ALT_LEFT_ON or KeyEvent.META_ALT_ON
+    }
 }

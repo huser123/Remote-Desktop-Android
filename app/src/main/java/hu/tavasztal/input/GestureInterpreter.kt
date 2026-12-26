@@ -75,8 +75,9 @@ class GestureInterpreter(
                 startDist = distance(); lastDist = startDist
                 centroid { cx, cy -> lastX = cx; lastY = cy }
             }
-            3 -> if (state == S.MULTI) {
-                state = S.THREE
+            3 -> if (state == S.MULTI || state == S.SCROLLING || state == S.PINCHING) {
+                if (state == S.MULTI) state = S.THREE
+                // Görgetés és csippentés közben is új súlyponttól számolunk, különben a kép az új ujj felé ugrana.
                 centroid { cx, cy -> lastX = cx; lastY = cy }
             }
             else -> { finishDrag(); state = S.DONE }

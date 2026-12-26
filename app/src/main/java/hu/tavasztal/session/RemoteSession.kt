@@ -58,6 +58,20 @@ abstract class RemoteSession(val profile: Profile, protected val services: Sessi
 
     abstract fun start(size: DisplaySize)
     abstract fun stop()
+
+    /** A felhasználó már bontott; a háttérszálak innentől nem írhatják át az állapotot. */
+    @Volatile protected var stopping = false
+
+    /** A kapcsolódás lépése. Újracsatlakozás közben a kijelzett próbálkozásszám marad. */
+    protected fun progress(step: String) {
+        if (!stopping && state.value !is SessionState.Reconnecting) stateFlow.value = SessionState.Connecting(step)
+    }
+
+    protected fun ended(message: String?) { stateFlow.value = SessionState.Ended(if (stopping) null else message) }
+
+    /** A Mégse azonnal hat, akkor is, ha a hálózati szál még egy lejáró várakozásban áll. */
+    protected fun endEarly() { if (state.value is SessionState.Connecting || state.value is SessionState.Reconnecting) ended(null) }
+
     /** A gombok állapota bitmaszkként: 1 bal, 2 jobb, 4 középső. */
     abstract fun pointer(x: Int, y: Int, buttons: Int)
     /** @param dy pozitív: fel; egység: 120 = egy kattanás */

@@ -35,7 +35,8 @@ class TrustStore(private val file: File) {
     @Synchronized
     fun trust(kind: String, address: String, entry: Entry) {
         map["$kind|$address"] = entry
-        save()
+        // Tele tárhelyen a döntés csak eddig a futásig él, de a kapcsolódást (és a hívó natív szálat) nem szakíthatja meg.
+        runCatching { save() }
     }
 
     @Synchronized

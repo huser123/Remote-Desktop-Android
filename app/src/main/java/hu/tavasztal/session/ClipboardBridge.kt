@@ -14,17 +14,22 @@ import java.io.File
 object ClipboardBridge {
     private const val LABEL = "TávAsztal:"
     private const val SENSITIVE = "android.content.extra.IS_SENSITIVE" // API 33-tól nevesített, korábban is érvényes kulcs
-    private const val MAX_TEXT = 1 shl 20
+    /** A rendszer vágólapja 1 MB körül kivételt dob, és egy karakter két bájt. */
+    private const val MAX_RECEIVED = 200_000
+    private const val MAX_SENT = 1 shl 20
     private const val MAX_PIXELS = 20_000_000
 
     private fun manager(c: Context) = c.getSystemService(ClipboardManager::class.java)
 
-    fun receive(c: Context, id: String, text: String) {
-        if (text.isEmpty()) return
-        manager(c).setPrimaryClip(ClipData.newPlainText(LABEL + id, text.take(MAX_TEXT)))
+    /** false, ha a szövegnek csak az eleje fért rá. */
+    fun receive(c: Context, id: String, text: String): Boolean {
+        if (text.isEmpty()) return true
+        runCatching { manager(c).setPrimaryClip(ClipData.newPlainText(LABEL + id, text.take(MAX_RECEIVED))) }
+        return text.length <= MAX_RECEIVED
     }
 
-    fun receive(c: Context, id: String, png: ByteArray) {
+    /** Háttérszálon hívandó. */
+    fun receive(c: Context, id: String, png: ByteArray) = runCatching {
         val dir = File(c.cacheDir, "vagolap").apply { mkdirs() }
         dir.listFiles()?.sortedByDescending { it.lastModified() }?.drop(2)?.forEach { it.delete() }
         val f = File(dir, "kep-${System.currentTimeMillis()}.png").apply { writeBytes(png) }
@@ -58,7 +63,7 @@ object ClipboardBridge {
             return
         }
         if (clip.description.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN) || clip.description.hasMimeType(ClipDescription.MIMETYPE_TEXT_HTML)) {
-            item.coerceToText(c)?.toString()?.takeIf { it.isNotEmpty() }?.let { s.clipboardText(it.take(MAX_TEXT)) }
+            item.coerceToText(c)?.toString()?.takeIf { it.isNotEmpty() }?.let { s.clipboardText(it.take(MAX_SENT)) }
         }
     }
 

@@ -106,6 +106,17 @@ class GestureInterpreterTest {
         assertTrue("zoom+" in log); assertTrue(log.none { it.startsWith("+") || it.startsWith("scroll") })
     }
 
+    @Test fun `görgetés közben letett harmadik ujjtól nem ugrik a kép`() {
+        val g = g(TouchMode.TRACKPAD)
+        g.down(0, 0f, 0f, now); g.down(1, 60f, 0f, now)
+        for (y in listOf(20f, 40f)) { g.move(0, 0f, y); g.move(1, 60f, y); g.moved() }
+        log.clear()
+        g.down(2, 30f, 640f, now); g.moved()
+        assertEquals("a súlypont 200-zal odébb került, de senki nem húzott", emptyList<String>(), log.filter { it != "scroll 0,0" })
+        g.up(2, now); g.moved()
+        assertEquals(emptyList<String>(), log.filter { it != "scroll 0,0" })
+    }
+
     @Test fun `három ujj koppintás középső gomb, húzás billentyűzet`() {
         val g = g(TouchMode.TRACKPAD)
         repeat(3) { g.down(it, it * 50f, 100f, now) }; repeat(3) { g.up(it, now) }

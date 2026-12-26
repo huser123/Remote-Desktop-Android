@@ -38,6 +38,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -191,7 +192,9 @@ private fun Fingerprint(title: String, value: String) = Column {
 fun LockGate(content: @Composable () -> Unit) {
     val activity = LocalActivity.current ?: return
     val app = App.of(activity)
-    if (!app.settings.appLock || app.unlocked) return content()
+    // A tartalom zárolva kikerül a képernyőről (a nyitott ablakai is), de az állapota megmarad: a félbehagyott szerkesztés nem vész el.
+    val keeper = rememberSaveableStateHolder()
+    if (!app.settings.appLock || app.unlocked) return keeper.SaveableStateProvider("tartalom", content)
     val ask = { authenticate(activity) { app.unlocked = true } }
     LaunchedEffect(Unit) { ask() }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {

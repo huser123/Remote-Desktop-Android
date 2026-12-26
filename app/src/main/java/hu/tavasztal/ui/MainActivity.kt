@@ -20,6 +20,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.core.content.IntentCompat
+import androidx.core.os.BundleCompat
 import hu.tavasztal.App
 import kotlinx.coroutines.launch
 
@@ -54,12 +55,18 @@ class MainActivity : LocalizedActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (savedInstanceState == null) handle(intent)
+        else shared = BundleCompat.getParcelableArrayList(savedInstanceState, SHARED_KEY, Uri::class.java).orEmpty()
         setContent { AppTheme { LockGate { Main() } } }
     }
 
     override fun onResume() {
         super.onResume()
         if (App.of(this).settings.secureScreen) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putParcelableArrayList(SHARED_KEY, ArrayList(shared))
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -106,6 +113,7 @@ class MainActivity : LocalizedActivity() {
         private const val ACTION_SHARED = "hu.tavasztal.MEGOSZTOTT"
         private const val ACTION_SFTP = "hu.tavasztal.SFTP"
         private const val EXTRA_ID = "kapcsolat"
+        private const val SHARED_KEY = "kuldendo"
         fun sharedFolder(c: Context): Intent = Intent(c, MainActivity::class.java).setAction(ACTION_SHARED)
         fun sftp(c: Context, id: String): Intent = Intent(c, MainActivity::class.java).setAction(ACTION_SFTP).putExtra(EXTRA_ID, id)
     }
