@@ -1,241 +1,238 @@
-# TávAsztal
+# TávAsztal – remote desktop for Android (RDP, VNC, SFTP)
 
-*Remote desktop and file manager for Android: **RDP** (Windows, xrdp, GNOME, KDE), **VNC** and **SSH/SFTP** in one app,
-with no cloud relay, sign-up or telemetry. The user interface is available in English and Hungarian. Building from
-source: see [Fordítás forrásból](#fordítás-forrásból); the commands are the same in any language. License: GPL-3.0 or
-later.*
+**English** · [Magyar](README.hu.md)
 
-**[⬇ Download the APK / Az APK letöltése](https://github.com/huser123/Remote-Desktop-Android/releases/latest)** · Android 10+, 64-bit ARM
+Remote desktop and file manager for Android that connects to Windows and Linux computers. **RDP** (Windows, xrdp, GNOME,
+KDE), **VNC** and **SSH/SFTP** are in one app. It connects directly to the computer you enter: there is no cloud relay,
+sign-up or telemetry. The user interface is available in English and Hungarian.
 
-Távoli asztal és fájlkezelés Androidra, Windows és Linux gépekhez. Egy alkalmazásban van benne az **RDP** (Windows,
-xrdp, GNOME, KDE), a **VNC** és az **SSH/SFTP**. Közvetlenül a megadott géphez csatlakozik: nincs benne felhős
-közvetítő, regisztráció vagy telemetria.
+**[⬇ Download the APK](https://github.com/huser123/Remote-Desktop-Android/releases/latest)** · Android 10 or later, 64-bit ARM · free
+software, GPL-3.0 or later
 
-Elsődleges célkészülék a Xiaomi 11T Pro (Android 13/14, ARM64), de minden 64 bites, legalább Android 10-es telefonon
-telepíthető. A protokollválasztás és a döntések indoklása: [`TERV.md`](TERV.md).
+The main target device is the Xiaomi 11T Pro (Android 13/14, ARM64), but the app installs on any 64-bit ARM phone with
+Android 10 or later. The reasons behind the choice of protocols and other decisions are in [`TERV.md`](TERV.md) (in Hungarian).
 
-## Telepítés a telefonra
+## Installing on your phone
 
-1. Töltsd le a telefonra a `TavAsztal-…-arm64-v8a.apk` fájlt a
-   [legutóbbi kiadásból](https://github.com/huser123/Remote-Desktop-Android/releases/latest). A korábbi változatra
-   rátelepíthető, a mentett kapcsolatok megmaradnak.
-2. Nyisd meg a **Fájlkezelőben**. Az első alkalommal engedélyezd, hogy a Fájlkezelő ismeretlen appot telepíthessen,
-   majd lépj vissza, és koppints a **Telepítés** gombra. A Xiaomi biztonsági ellenőrzése figyelmeztethet, mert az app
-   nem az áruházból jön.
-3. Az első kapcsolódáskor engedélyezd az értesítést: az tartja életben és onnan bontható a háttérben futó kapcsolat.
-4. MIUI/HyperOS alatt a rendszer hajlamos leállítani a háttérben futó appokat. Ha a kapcsolat alkalmazásváltáskor
-   megszakad: **Beállítások → Alkalmazások → TávAsztal → Akkumulátorkímélő → Nincs korlátozás**.
+1. Download `TavAsztal-…-arm64-v8a.apk` from the
+   [latest release](https://github.com/huser123/Remote-Desktop-Android/releases/latest) to your phone. You can install it over
+   an earlier version; your saved connections are kept.
+2. Open it in your **file manager**. The first time, allow the file manager to install unknown apps, go back, and tap
+   **Install**. Xiaomi's security check may show a warning because the app does not come from the store.
+3. Allow notifications when you connect for the first time. The notification keeps a background connection alive, and you can
+   disconnect from it.
+4. MIUI/HyperOS tends to stop apps running in the background. If the connection drops when you switch apps, go to
+   **Settings → Apps → TávAsztal → Battery saver → No restrictions**.
 
-Számítógépről, bekapcsolt USB-hibakereséssel: `adb install TavAsztal-1.1.1-arm64-v8a.apk` (Xiaomin ehhez a
-fejlesztői beállításokban a „Telepítés USB-n keresztül” is kell).
+From a computer, with USB debugging on: `adb install TavAsztal-1.1.1-arm64-v8a.apk` (Xiaomi phones also need “Install via USB”
+in the developer options).
 
-## A távoli gép előkészítése
+## Preparing the remote computer
 
-| Gép | Mit kapcsolj be | Protokoll, port |
+| Computer | What to turn on | Protocol, port |
 | --- | --- | --- |
-| Windows Pro, Enterprise, Education, Server | Gépház → Rendszer → Távoli asztal | RDP, 3389 |
-| Windows Home | nincs beépített RDP-kiszolgálója; VNC-kiszolgáló kell (pl. TightVNC, UltraVNC) | VNC, 5900 |
-| Linux, KDE Plasma 6 | Rendszerbeállítások → Távoli asztal | RDP, 3389 |
-| Linux, GNOME | Beállítások → Rendszer → Távoli asztal | RDP, 3389 |
-| Linux, külön munkamenet | `xrdp` csomag telepítése és indítása | RDP, 3389 |
-| Linux, VNC | TigerVNC, x11vnc vagy wayvnc, lehetőleg TLS-sel | VNC, 5900+ |
-| Fájlok bármelyikről | OpenSSH-kiszolgáló (Windowson választható összetevő) | SSH, 22 |
+| Windows Pro, Enterprise, Education, Server | Settings → System → Remote Desktop | RDP, 3389 |
+| Windows Home | has no built-in RDP server; install a VNC server (such as TightVNC or UltraVNC) | VNC, 5900 |
+| Linux, KDE Plasma 6 | System Settings → Remote Desktop | RDP, 3389 |
+| Linux, GNOME | Settings → System → Remote Desktop | RDP, 3389 |
+| Linux, separate session | install and start the `xrdp` package | RDP, 3389 |
+| Linux, VNC | TigerVNC, x11vnc or wayvnc, preferably with TLS | VNC, 5900+ |
+| Files from any of these | OpenSSH server (an optional feature on Windows) | SSH, 22 |
 
-Távoli asztalt vagy VNC-t **ne nyiss ki közvetlenül az internetre.** Otthonon kívülről VPN-en (WireGuard, Tailscale)
-vagy SSH-alagúton át csatlakozz; az utóbbit az app is tudja.
+**Do not expose remote desktop or VNC directly to the internet.** From outside your home network, connect through a VPN
+(WireGuard, Tailscale) or an SSH tunnel; the app supports the latter.
 
-## Használat
+## Using the app
 
-### Kapcsolat felvétele
+### Adding a connection
 
-**Új kapcsolat** → protokoll, gépnév vagy IP-cím, felhasználó → **Kapcsolat tesztelése** (megmondja, válaszol-e a gép
-a megadott porton, és milyen védelmet kínál) → **Mentés**. A jelszó elhagyható, ekkor kapcsolódáskor kéri.
+**New connection** → protocol, computer name or IP address, user → **Test connection** (tells you whether the computer answers
+on that port and what protection it offers) → **Save**. You can leave the password empty; the app then asks for it when
+connecting.
 
-Tartományi felhasználó: `TARTOMÁNY\nev`, Microsoft-fiók: az e-mail-cím.
+Domain user: `DOMAIN\name`. Microsoft account: the e-mail address.
 
-Az első kapcsolódáskor az app megmutatja a gép tanúsítványának vagy SSH-kulcsának ujjlenyomatát. Ha elfogadod,
-megjegyzi. Ha később más jelentkezik ugyanazon a címen, piros figyelmeztetést kapsz.
+On the first connection the app shows the fingerprint of the computer's certificate or SSH key, and remembers it once you
+accept it. If something else answers at the same address later, you get a red warning.
 
-### Mozdulatok
+### Gestures
 
-| Mozdulat | Trackpad mód (alap) | Közvetlen mód |
+| Gesture | Trackpad mode (default) | Direct touch mode |
 | --- | --- | --- |
-| Koppintás | bal kattintás a mutatónál | bal kattintás az ujjad alatt |
-| Dupla koppintás | dupla kattintás | dupla kattintás |
-| Egy ujj húzása | a mutató mozog | a nagyított kép mozog |
-| Hosszan nyomás, felengedés | jobb kattintás | jobb kattintás |
-| Hosszan nyomás, húzás | vonszolás | vonszolás |
-| Koppintás, majd azonnal húzás | vonszolás | – |
-| Két ujj koppintás | jobb kattintás | jobb kattintás |
-| Két ujj húzása | görgetés | görgetés |
-| Csippentés | nagyítás | nagyítás |
-| Három ujj koppintás | középső gomb | középső gomb |
-| Három ujj fel / le | billentyűzet be / ki | billentyűzet be / ki |
+| Tap | left click at the pointer | left click under your finger |
+| Double tap | double click | double click |
+| Drag with one finger | moves the pointer | moves the zoomed image |
+| Long press, release | right click | right click |
+| Long press, drag | drag | drag |
+| Tap, then drag at once | drag | – |
+| Two-finger tap | right click | right click |
+| Two-finger drag | scroll | scroll |
+| Pinch | zoom | zoom |
+| Three-finger tap | middle button | middle button |
+| Three fingers up / down | show / hide keyboard | show / hide keyboard |
 
-### Eszköztár
+### Toolbar
 
-A felső kis fül nyitja: billentyűzet, speciális billentyűk (Esc, Tab, Ctrl, Alt, Win, nyilak, F1–F12 stb.),
-trackpad/közvetlen váltás, teljes kép, monitorok, további műveletek, kilépés. A módosító billentyűk egy koppintásra a
-következő leütésig, kettőre tartósan bekapcsolva maradnak. A további műveletek között gyorsbillentyűk (pl.
-Ctrl+Alt+Del), a vágólap begépelése és a kapcsolat adatai vannak. Bluetooth-billentyűzet és -egér is használható; a
-Caps Lockot és a Num Lockot ilyenkor a telefon kezeli, a távoli gép zárjait a speciális billentyűk Caps gombja kapcsolja.
+The small tab at the top opens it: keyboard, special keys (Esc, Tab, Ctrl, Alt, Win, arrows, F1–F12 and more),
+trackpad/direct touch switch, full view, monitors, more actions, disconnect. Tap a modifier key once to hold it until the next
+keystroke, twice to lock it. More actions include shortcuts (such as Ctrl+Alt+Del), typing the clipboard, and the connection
+details. Bluetooth keyboards and mice also work. The phone then handles Caps Lock and Num Lock; the Caps button among the special
+keys switches the remote computer's Caps Lock.
 
-A telefon Vissza gombja kilépés előtt rákérdez. Ha csak másik appra váltasz, a munkamenet az értesítéssel együtt
-tovább él.
+The phone's Back button asks before disconnecting. If you only switch to another app, the session stays alive with its
+notification.
 
-### Fájlok
+### Files
 
-- **RDP-meghajtó:** a távoli gépen „Telefon” néven megjelenik az app megosztott mappája (kérésre a telefon teljes
-  tárhelye). A mappa az appban és a telefon Fájlok alkalmazásában is elérhető.
-- **SFTP:** vegyél fel egy SSH-kapcsolatot; koppintásra fájlkezelő nyílik: feltöltés, letöltés (mappák is), új mappa,
-  átnevezés, törlés. Belépés jelszóval vagy privát kulccsal.
-- **Megosztás más appból:** képnél, dokumentumnál **Megosztás → TávAsztal**, majd célnak a megosztott mappa vagy egy
-  SSH-kapcsolat.
+- **RDP drive:** the app's shared folder (or, if you ask for it, the phone's whole storage) appears on the remote computer as
+  “Phone”. The folder is also available in the app and in the phone's Files app.
+- **SFTP:** add an SSH connection and tap it to open a file manager: upload, download (folders too), new folder, rename, delete.
+  Sign in with a password or a private key.
+- **Sharing from other apps:** on a picture or document choose **Share → TávAsztal**, then the shared folder or an SSH
+  connection as the target.
 
-### Egyéb
+### Other features
 
-- **Nyelv:** magyar rendszernyelvnél magyar, minden más esetben angol a felület. A Beállítások → Nyelv pontban kézzel
-  is választhatsz; a választás megmarad.
-- **Vágólap:** RDP-nél szöveg és kép mindkét irányban, VNC-nél szöveg. A jelszókezelőből másolt, bizalmasnak jelölt
-  szöveget az app magától nem küldi át; arra a „Vágólap begépelése” való.
-- **Hang és mikrofon:** RDP-nél a kapcsolat beállításainál.
-- **Több monitor:** RDP-nél 2–4 egymás melletti virtuális monitor; az eszköztárról ugorhatsz közöttük.
-- **Nyomtató:** bekapcsolva a távoli gépen „TavAsztal” nyomtató jelenik meg; a nyomat PDF-ként érkezik a telefonra.
-- **Ébresztés (Wake-on-LAN):** add meg a gép MAC-címét. A csomag csak a helyi hálózaton (vagy azt továbbító VPN-en) ér
-  célba, és a gépen is engedélyezni kell.
-- **SSH-alagút:** a kapcsolat szerkesztésénél válassz egy mentett SSH-kapcsolatot. A gépcím ekkor az SSH-gépről nézve
-  értendő, tehát magához az SSH-géphez `127.0.0.1`.
-- **Alkalmazászár, képernyőkép tiltása, export/import:** a Beállításokban. Az export jelszót és kulcsot nem tartalmaz.
+- **Language:** Hungarian if the system language is Hungarian, English otherwise. You can also choose under
+  Settings → Language; the app remembers it.
+- **Clipboard:** text and images in both directions over RDP, text over VNC. Text that a password manager marks as sensitive is
+  not sent automatically; use “Type the clipboard” for that.
+- **Sound and microphone:** for RDP, in the connection settings.
+- **Multiple monitors:** for RDP, 2–4 virtual monitors side by side; jump between them from the toolbar.
+- **Printer:** when turned on, a printer called “TavAsztal” appears on the remote computer; printouts arrive on the phone as PDF.
+- **Wake up (Wake-on-LAN):** enter the computer's MAC address. The packet only arrives on the local network (or over a VPN that
+  forwards it), and the feature must be enabled on the computer too.
+- **SSH tunnel:** choose a saved SSH connection when editing a connection. The computer's address is then seen from the SSH
+  computer, so the SSH computer itself is `127.0.0.1`.
+- **App lock, blocking screenshots, export/import:** in Settings. The export contains no passwords or keys.
 
-### Ha valami nem megy
+### If something does not work
 
-| Jelenség | Teendő |
+| Symptom | What to do |
 | --- | --- |
-| „A gép nem érhető el” | Fut-e a kiszolgáló, átengedi-e a tűzfal, és ugyanazon a hálózaton vagy VPN-en vagy-e? |
-| Hibás vagy szaggató kép | A szerkesztőben kapcsold ki a hardveres dekódolást, majd ha kell, a H.264-et; vagy válaszd a **Lassú hálózat** minőséget. |
-| Túl apró minden | Kijelző → Méretarány, például 200%. |
-| Az xrdp fekete képet ad | Ugyanaz a felhasználó a gépnél is be van jelentkezve; jelentkeztesd ki, vagy használj KRdp-t, GNOME-ot. |
-| Számok helyett jelek jönnek, vagy a betűk menüt nyitnak | A távoli gépen beragadt egy módosító (Shift, Ctrl, Alt, AltGr vagy Win). Az app ezt gépelés előtt magától feloldja. Ha valaki a távoli gépnél tényleg nyomva tartja a gombot, azt csak ott lehet elengedni. |
-| Csak a kis- és nagybetűk cserélődnek fel | A távoli gépen be van kapcsolva a Caps Lock. A speciális billentyűk sorában koppints a **Caps** gombra. |
-| Az emodzsi nem íródik be, és az app üzenetet ad | KRdp-n és xrdp-n az emodzsi a távoli vágólapon át megy, ezért a kapcsolat beállításainál a vágólapnak bekapcsolva kell lennie. |
-| Régi Windows nem enged be | Biztonság és teljesítmény → Titkosítás: TLS. |
+| “The computer cannot be reached” | Is the server running, does the firewall let it through, and are you on the same network or VPN? |
+| Broken or stuttering image | In the connection settings turn off hardware decoding, then H.264 if needed; or choose the **Slow network** quality. |
+| Everything is too small | Display → Scale, for example 200%. |
+| xrdp shows a black screen | The same user is also signed in at the computer; sign them out, or use KRdp or GNOME. |
+| Symbols appear instead of digits, or letters open menus | A modifier (Shift, Ctrl, Alt, AltGr or Win) is stuck on the remote computer. The app releases it before typing. If someone is really holding the key down at the remote computer, it can only be released there. |
+| Only upper and lower case are swapped | Caps Lock is on at the remote computer. Tap **Caps** in the row of special keys. |
+| An emoji is not typed and the app shows a message | With KRdp and xrdp, emojis go through the remote clipboard, so the clipboard must be on in the connection settings. |
+| An old Windows refuses the connection | Security and performance → Encryption: TLS only. |
 
-## Verziók
+## Versions
 
-Az első nyilvános kiadás az **1.1.1**. A változások listája: [`CHANGELOG.md`](CHANGELOG.md), a letölthető csomagok:
-[Releases](https://github.com/huser123/Remote-Desktop-Android/releases).
+The first public release is **1.1.1**. See [`CHANGELOG.md`](CHANGELOG.md) for the changes and
+[Releases](https://github.com/huser123/Remote-Desktop-Android/releases) for the packages.
 
-A verziószám három része: nagy, a korábbival nem összeférő változás; új funkció; hibajavítás. Minden kiadáshoz `V1.1.1`
-alakú git-címke tartozik, így a csomag forrása pontosan visszakereshető.
+Version numbers have three parts: major change that is incompatible with earlier versions; new feature; bug fix. Every release has
+a git tag such as `V1.1.1`, so the exact source of each package can be found.
 
-## Mi működik, mi nem
+## What works and what does not
 
-Kipróbálva Android 14-es emulátoron, helyben futó valódi kiszolgálókkal: KRdp és KWin 6.8.2, xrdp 0.10.6, FreeRDP shadow
-(NLA), TigerVNC Xvnc 1.16.2, OpenSSH. Az 1.1.1-ben a billentyűzetet, a vágólapot, az újracsatlakozást, az elforgatást, az
-SFTP-feltöltést, a zárolást és a frissítést próbáltam újra, a kiadási (R8-cal tömörített) csomaggal; a többi próba az
-1.0.0-val készült.
+Tested on an Android 14 emulator with real servers running locally: KRdp and KWin 6.8.2, xrdp 0.10.6, FreeRDP shadow (NLA),
+TigerVNC Xvnc 1.16.2, OpenSSH. For 1.1.1, the keyboard, clipboard, reconnection, rotation, SFTP upload, app lock and updating were
+tested again with the release build (shrunk with R8); the other tests were done with 1.0.0.
 
-**Működik, kipróbálva**
+**Works, tested**
 
-- RDP: NLA- és TLS-belépés, tanúsítványkérdés, H.264 (szoftveres dekódolás), egér, görgetés, billentyűk, két
-  virtuális monitor, átméretezés a telefon elforgatásakor (kapcsolódás közben is), meghajtó-átirányítás mindkét irányban,
-  vágólap (szöveg és kép) mindkét irányban, hang és mikrofon, kapcsolódás SSH-alagúton át, újracsatlakozás megszakadás után
-  (alagúttal is, akár az SSH, akár csak az RDP-ág szakad meg).
-- Beragadt módosítók: a távoli gépen beragasztott Alt, AltGr és Win mellett az 1.1.0 szövege elromlott vagy el sem jutott, az
-  1.1.1-é hibátlan KRdp-n és TigerVNC-n, menü és Start menü nyílása nélkül. xrdp-n a Shift, Ctrl, Alt, Win és AltGr
-  feloldását külön kliensből mértem.
-- Pause: KRdp-n, xrdp-n és VNC-n is megérkezik. Ctrl+Z, Ctrl+Y, Ctrl+A, Ctrl+X magyar kiosztással is a helyén van.
-- Emodzsi: KRdp-n (szövegmezőben és Konsole-ban), xrdp-n és VNC-n; összetett emodzsik, zászlók, gyors gépelés közben is
-  sorrendben, utána az eredeti vágólap visszakerül.
-- Nyelv: angol, magyar és német rendszernyelvvel, kézi választással és újraindítással; frissítés után a mentett
-  kapcsolatok és a jelszó megmaradnak (1.0.0-ról és 1.1.0-ról is).
-- VNC: titkosítatlan (figyelmeztetéssel) és TLS-es kapcsolat, jelszó, egér, billentyűzet, a távoli kép átméretezése,
-  újracsatlakozás, figyelmeztetés megváltozott vagy hiányzó tanúsítványra.
-- SFTP: belépés jelszóval és jelmondatos kulccsal, listázás, le- és feltöltés, mappa letöltése, névütközés kezelése,
-  új mappa, átnevezés, törlés, feltöltés más app Megosztás menüjéből, az app bezárása után is.
-- Kapcsolatkezelés: felvétel, szerkesztés, próba, export és import; titkosított jelszótárolás; alkalmazászár;
-  háttérben futó munkamenet értesítéssel.
+- RDP: NLA and TLS sign-in, certificate prompt, H.264 (software decoding), mouse, scrolling, keys, two virtual monitors, resizing
+  when the phone is rotated (also while connecting), drive redirection in both directions, clipboard (text and images) in both
+  directions, sound and microphone, connecting through an SSH tunnel, reconnecting after a dropped connection (with a tunnel too,
+  whether SSH or only the RDP leg drops).
+- Stuck modifiers: with Alt, AltGr and Win stuck on the remote computer, text typed with 1.1.0 was garbled or did not arrive; with
+  1.1.1 it is correct on KRdp and TigerVNC, without opening a menu or the Start menu. On xrdp, releasing Shift, Ctrl, Alt, Win and
+  AltGr was measured from a separate client.
+- Pause arrives on KRdp, xrdp and VNC. Ctrl+Z, Ctrl+Y, Ctrl+A and Ctrl+X are in the right place with a Hungarian layout too.
+- Emojis: on KRdp (in a text field and in Konsole), xrdp and VNC; combined emojis and flags, in the right order even when typing
+  fast, and the original clipboard is restored afterwards.
+- Language: with English, Hungarian and German system languages, with manual selection and after a restart; saved connections and
+  the password survive an update (from both 1.0.0 and 1.1.0).
+- VNC: unencrypted (with a warning) and TLS connections, password, mouse, keyboard, resizing the remote screen, reconnecting,
+  warning about a changed or missing certificate.
+- SFTP: sign-in with a password and with a passphrase-protected key, listing, download and upload, downloading folders, handling
+  name conflicts, new folder, rename, delete, upload from another app's Share menu, also after the app is closed.
+- Connections: adding, editing, testing, export and import; encrypted password storage; app lock; background session with a
+  notification.
 
-**Bizonyítottan külső korlátok**
+**Limits proven to be outside the app**
 
-- **A KRdp és az emodzsi:** a kiszolgáló a Unicode-eseményeket 16 bites egységenként alakítja át
-  (`InputHandler::unicodeKeyboardEvent`), ezért a párban küldött jelekből két hibás karakter lesz. Az app helyesen küldi:
-  egy külön, csak ezt a két eseményt elküldő FreeRDP-klienssel is ugyanez az eredmény. Az app a vágólapon át megkerüli;
-  ha a kapcsolatnál a vágólap ki van kapcsolva, a jelet nem lehet átküldeni, és az app ezt jelzi.
-- **Vágólap beillesztés után:** az app a szöveget vagy képet teszi vissza. Ha a távoli vágólapon formázott szöveg volt,
-  abból a sima szöveg marad. Olyan terminálban (pl. xterm), ahol a Shift+Insert nem a vágólapot, hanem a kijelölést illeszti
-  be, az emodzsi nem jelenik meg.
-- **Caps Lock a távoli gépen:** a KRdp nem jelzi az állapotát, és a karaktereket is felcseréli tőle, ezért az app nem
-  tudja magától észrevenni. A **Caps** gomb kikapcsolja.
-- **PrtSc KDE-n:** a gomb megérkezik, de a Plasma maga használja: a képernyőfotó-programot nyitja meg.
-- **Halvány színes szegély xrdp-n:** H.264 nélkül a kép jobb és alsó szélén az xrdp RemoteFX-kódolója hagyja; a FreeRDP
-  asztali kliensében ugyanígy látszik.
+- **KRdp and emojis:** the server converts Unicode events one 16-bit unit at a time (`InputHandler::unicodeKeyboardEvent`), so
+  characters sent as a pair become two broken ones. The app sends them correctly: a separate FreeRDP client that sends only these two
+  events gives the same result. The app works around it through the clipboard; if the clipboard is off for the connection, the
+  character cannot be sent, and the app says so.
+- **Clipboard after pasting:** the app puts back the text or image. If the remote clipboard held formatted text, only the plain text
+  remains. In terminals where Shift+Insert pastes the selection instead of the clipboard (such as xterm), the emoji does not appear.
+- **Caps Lock on the remote computer:** KRdp does not report its state and also swaps the case of characters because of it, so the
+  app cannot notice it by itself. The **Caps** button turns it off.
+- **PrtSc on KDE:** the key arrives, but Plasma uses it itself and opens its screenshot tool.
+- **Faint coloured edge on xrdp:** without H.264, xrdp's RemoteFX encoder leaves it on the right and bottom edges of the image; the
+  FreeRDP desktop client shows the same.
 
-**Kimaradt**
+**Left out**
 
-- USB-, soros- és intelligenskártya-átirányítás: root nélküli telefonon nem reális, vagy nincs hozzá eszköz.
-- Fájlok másolása vágólapon át: helyette a „Telefon” meghajtó vagy az SFTP.
-- VNC-hang és VNC-fájlátvitel: nincs rá egységes szabvány; fájlokhoz az SFTP.
-- SPICE és RustDesk-szerű protokoll: az indoklás a [`TERV.md`](TERV.md)-ben.
-- Felhőn át való elérés: szándékosan nincs.
+- USB, serial and smart card redirection: not realistic on a phone without root, or there is no device for it.
+- Copying files through the clipboard: use the “Phone” drive or SFTP instead.
+- VNC sound and VNC file transfer: there is no common standard; use SFTP for files.
+- SPICE and RustDesk-like protocols: the reasons are in [`TERV.md`](TERV.md) (in Hungarian).
+- Access through a cloud: left out on purpose.
 
-**Nem volt kipróbálható**
+**Could not be tested**
 
-Ezekről nem tudok hibát, de eszköz vagy kiszolgáló híján nem is igazoltam őket:
+No bugs are known in these, but they are not verified either, for lack of a device or server:
 
-- Az 1.1.1-es változat valódi telefonon: az 1.0.0 egy Xiaomi 11T Pro telefonon már futott és kapcsolódott. A valós
-  sebességről, az akkumulátorhasználatról és a HyperOS háttérkezeléséről nincs adat.
-- Valódi Windows és GNOME kiszolgáló. A Pause és a módosítók ottani kezelése a protokoll-leíráson, illetve a GNOME
-  forrásán alapul.
-- Bluetooth-billentyűzet és -egér (a billentyűzetet az emulátor hardveres billentyűzetével próbáltam), valódi érintőképernyő
-  (a többujjas mozdulatokat szimulált érintéssel próbáltam).
-- Hardveres H.264-dekódolás a Snapdragon dekóderén: az emulátoréval jó képet ad, de alapból ki van kapcsolva.
-- Nyomtatás végig: az app a nyomtatót átadja, és a beérkező PDF-re megnyílik az Android nyomtatási ablaka, de a próbához
-  használt xrdp nem támogatja a nyomtatást.
-- Az 1.1.1 néhány javítása, amelyet csak kódból vagy egységteszttel ellenőriztem: IPv6-cím, betelt tárhely, két egyidejű
-  munkamenet nyomtatója, mikrofon a háttérben, halott ékezetek külső billentyűzeten.
-- Távoli asztali átjáró, egyetlen távoli program futtatása, terheléselosztó: beállítható, a FreeRDP támogatja.
-- Wake-on-LAN valódi gépen: a csomag kimegy, és a tartalma helyes (elfogva ellenőriztem).
+- Version 1.1.1 on a real phone: 1.0.0 has run and connected on a Xiaomi 11T Pro. There is no data on real-world speed, battery use
+  or how HyperOS treats the app in the background.
+- Real Windows and GNOME servers. Handling of Pause and the modifiers there is based on the protocol specification and on GNOME's
+  source code.
+- Bluetooth keyboard and mouse (the keyboard was tested with the emulator's hardware keyboard), and a real touchscreen (multi-finger
+  gestures were tested with simulated touches).
+- Hardware H.264 decoding on a Snapdragon decoder: it gives a good image with the emulator's decoder, but is off by default.
+- Printing from start to finish: the app offers the printer, and Android's print dialog opens for an incoming PDF, but the xrdp used
+  for testing does not support printing.
+- Some fixes in 1.1.1 that were only checked in the code or with unit tests: IPv6 addresses, full storage, printers of two
+  simultaneous sessions, microphone in the background, dead keys on an external keyboard.
+- Remote Desktop Gateway, running a single remote program, load balancer: they can be configured, and FreeRDP supports them.
+- Wake-on-LAN with a real computer: the packet is sent and its content is correct (checked by capturing it).
 
-## Fordítás forrásból
+## Building from source
 
-Szükséges: Linux, JDK (a kiadás a 25-össel készült), Android SDK (platform 37.2, build-tools 37.0.0, NDK 29, CMake), valamint `git`, `curl`, `perl`,
-`make`, `pkg-config`. A szkriptek a projekten belüli `.tools/` könyvtárat használják; ha az SDK máshol van, állítsd be az
-`ANDROID_HOME` változót.
+You need Linux, a JDK (the release was built with version 25), the Android SDK (platform 37.2, build-tools 37.0.0, NDK 29, CMake), and
+`git`, `curl`, `perl`, `make`, `pkg-config`. The scripts use the `.tools/` directory inside the project; if your SDK is elsewhere, set
+`ANDROID_HOME`.
 
 ```bash
 source scripts/env.sh                  # ANDROID_HOME, GRADLE_USER_HOME, PATH
-scripts/fetch-sources.sh               # natív források, SHA-256 ellenőrzéssel
+scripts/fetch-sources.sh               # native sources, verified with SHA-256
 scripts/build-native.sh arm64-v8a      # FreeRDP, libvncclient, OpenSSL, FFmpeg …
-scripts/build-native.sh x86_64         # csak emulátorhoz
+scripts/build-native.sh x86_64         # only for the emulator
 ./gradlew :app:testDebugUnitTest :app:lintDebug
-./gradlew :app:connectedDebugAndroidTest   # nyelvváltás, csatlakoztatott készüléken vagy emulátoron
+./gradlew :app:connectedDebugAndroidTest   # language switching, on a connected device or emulator
 ./gradlew :app:assembleRelease         # app/build/outputs/apk/release/
 ```
 
-A kiadási aláíráshoz a projekt gyökerében `keystore.properties` kell (`storeFile`, `storePassword`, `keyAlias`,
-`keyPassword`). Enélkül a csomagot a debug kulcs írja alá. A kulcstár és a jelszava nincs a repóban; frissítést csak
-ugyanazzal a kulccsal aláírva fogad el a telefon.
+Release signing needs a `keystore.properties` file in the project root (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`).
+Without it, the package is signed with the debug key. The keystore and its password are not in the repository; the phone only accepts
+updates signed with the same key.
 
-### Új kiadás készítése
+### Making a new release
 
-1. `app/build.gradle.kts`: a `versionCode` eggyel nő, a `versionName` az új verzió. `CHANGELOG.md`: új bejegyzés felülre.
-2. Tesztek, majd `assembleRelease` a kiadási kulccsal. Az APK neve `TavAsztal-<verzió>-arm64-v8a.apk`, mellé
-   `sha256sum TavAsztal-<verzió>-arm64-v8a.apk > SHA256SUMS`.
-3. Commit, címke és feltöltés:
+1. In `app/build.gradle.kts`, increase `versionCode` by one and set `versionName` to the new version. Add an entry at the top of
+   `CHANGELOG.md`. Keep `README.md` and `README.hu.md` in step.
+2. Run the tests, then `assembleRelease` with the release key. Name the APK `TavAsztal-<version>-arm64-v8a.apk` and run
+   `sha256sum TavAsztal-<version>-arm64-v8a.apk > SHA256SUMS` next to it.
+3. Commit, tag and upload:
 
 ```bash
 git tag -a V1.1.2 -m "TávAsztal 1.1.2" && git push origin main V1.1.2
-gh release create V1.1.2 --verify-tag --title "TávAsztal 1.1.2" --notes-file <leírás.md> <apk> SHA256SUMS
+gh release create V1.1.2 --verify-tag --title "TávAsztal 1.1.2" --notes-file <notes.md> <apk> SHA256SUMS
 ```
 
-### A git-történetről
+### About the git history
 
-A nyilvános közzététel előtt a teljes történetet átnéztem jelszó, kulcs, token, aláírókulcs, belső cím és személyes adat
-után. Titok nem volt benne. A commitokban szereplő e-mail-címet a GitHub „noreply” címére, a `.gitignore` egyik belső
-mappanevét általános bejegyzésre cseréltem; a történet többi része, a commitok sorrendje és dátuma változatlan. Azért
-nem kezdtem tiszta repóval, mert a két apróság eltávolítása után a fejlesztés menete is nyilvános lehet.
+Before publication the whole history was checked for passwords, keys, tokens, signing keys, internal addresses and personal data. No
+secrets were found. The e-mail address in the commits was replaced with GitHub's “noreply” address, and the name of an internal folder
+in `.gitignore` with a generic entry; the rest of the history, including the order and dates of the commits, is unchanged.
 
-## Licenc
+## License
 
-GPL-3.0 vagy újabb ([`LICENSE`](LICENSE)). A felhasznált könyvtárak: [`LICENCEK.md`](LICENCEK.md).
+GPL-3.0 or later ([`LICENSE`](LICENSE)). The libraries used and their licenses: [`LICENCEK.md`](LICENCEK.md) (in Hungarian).
